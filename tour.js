@@ -1,3 +1,4 @@
+import { reflection } from "./reflections.js";
 import { rooms, route, clearAt } from "./room-path.js";
 import { sharedFloor } from "./shared-floor.js";
 import { apartment } from "./apartment.js";
@@ -10,6 +11,7 @@ const clamp = T.MathUtils.clamp;
 export function interior(renderer, home, sky, exterior, textures) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(74, 1, 0.03, 180);
+  cam.layers.enable(1);
   const spaces = new Map();
   let shared, waterFrame;
   function ripple(now) {
@@ -108,6 +110,9 @@ export function interior(renderer, home, sky, exterior, textures) {
       shared.water.uniforms.day.value = daylight;
       shared.water.uniforms.night.value = nightlight;
     }
+    scene.environmentIntensity =
+      (0.83 + daylight * 0.38 - nightlight * 0.62) *
+      (shared ? 1 : 1 - 0.43 * closure);
     sun.intensity =
       (2.35 + daylight * 1.1 - nightlight * 2.35) *
       (shared ? 1 : 1 - 0.86 * closure);
@@ -138,6 +143,9 @@ export function interior(renderer, home, sky, exterior, textures) {
       o.receiveShadow = true;
     }
   });
+  reflection(suite, "floor", 22.42, 13.62, 0, 0.013, -0.98);
+  for (const z of [-3.5, -6.25])
+    reflection(suite, "mirror", 1.82, 0.87, -6.35, 1.65, z - 0.505);
   scene.environment = sky;
   scene.environmentIntensity = 0.75;
   scene.backgroundRotation.y = -1.32;
@@ -517,9 +525,14 @@ export function interior(renderer, home, sky, exterior, textures) {
       nightlight = night;
       illuminate();
       sun.color.set(0xffce99).lerp(new T.Color(0xfffff3), day);
-      sun.position.set(5 - 10 * day, 3.5 + day * 4, 14);
-      bounce.intensity = 1.27 + day * 0.76 - night * 0.98;
-      scene.environmentIntensity = 0.75 + day * 0.38 - night * 0.52;
+      sun.position.set(6 - 13 * day, 3.15 + day * 6, 14);
+      bounce.color
+        .set(0xffefd9)
+        .lerp(new T.Color(0xdcedff), day)
+        .lerp(new T.Color(0x86aaff), night);
+      bounce.groundColor.set(0xd6a27a).lerp(new T.Color(0xe6d7bc), day);
+      bounce.intensity = 1.16 + day * 0.58 - night * 0.85;
+
       renderer.shadowMap.needsUpdate = true;
       draw();
     },
