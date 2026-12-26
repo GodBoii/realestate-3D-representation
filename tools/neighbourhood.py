@@ -6,6 +6,7 @@ from pathlib import Path
 
 import mapbox_vector_tile as mvt
 import shapely as geo
+from road_network import clear_carriageways, connect
 from shapely.affinity import affine_transform
 from shapely.geometry import shape
 
@@ -66,16 +67,22 @@ for tile in sorted(root.glob("115*.pbf")):
         if (
             c not in widths
             or g.geom_type != "LineString"
-            or p.get("brunnel") == "tunnel"
+            or (p.get("brunnel") == "tunnel" and c != "motorway")
         ):
             continue
         bridge = p.get("brunnel") == "bridge"
-        if g.distance(origin) > (5500 if bridge else 1150):
+        if g.distance(origin) > (
+            5500 if bridge or c == "motorway" else 2400 if widths[c] >= 7 else 1150
+        ):
             continue
         roads.append(
             [
                 widths[c],
-                max(1, p.get("layer", 1)) if bridge else 0,
+                max(1, p.get("layer", 1))
+                if bridge
+                else -1
+                if p.get("brunnel") == "tunnel"
+                else 0,
                 coords(g.simplify(0.15)),
             ]
         )
@@ -101,10 +108,13 @@ land = [
     for g in geo.get_parts(area.difference(geo.union_all(water)).simplify(0.25))
     if g.area > 10
 ]
+curbs = connect(roads)
+buildings = list(clear_carriageways(buildings, roads))
 print(x0, y0, scale, area.bounds, len(land), len(buildings), len(roads))
 
 (root / "worli.json").write_text(
     json.dumps(
-        {"land": land, "buildings": buildings, "roads": roads}, separators=(",", ":")
+        {"land": land, "buildings": buildings, "roads": roads, "curbs": curbs},
+        separators=(",", ":"),
     )
 )
