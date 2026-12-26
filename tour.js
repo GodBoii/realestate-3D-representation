@@ -1,3 +1,5 @@
+import { rooms, route, clearAt } from "./room-path.js";
+import { sharedFloor } from "./shared-floor.js";
 import { apartment } from "./apartment.js";
 import { entrance } from "./entrance.js";
 import { floorEye, localPoint, podium } from "./location.js";
@@ -5,15 +7,19 @@ import { spanCenter } from "./bandra.js";
 import { furnishings } from "./finish.js";
 import * as T from "three";
 const clamp = T.MathUtils.clamp;
-const points = [
-  [3.63, 1.42, 1.94, 1.23],
-  [5.06, 1.39, 5.42, -2.33],
-  [3.68, 1.45, -0.25, 2.28],
-  [2.42, 1.55, 6.22, 0.92],
-];
 export function interior(renderer, home, sky, exterior, textures) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(74, 1, 0.03, 180);
+  const spaces = new Map();
+  let shared, waterFrame;
+  function ripple(now) {
+    if (!active || !shared?.water || reduce.matches) return;
+    if (now - shared.water.uniforms.time.value * 1000 > 48) {
+      shared.water.uniforms.time.value = now / 1000;
+      draw();
+    }
+    waterFrame = requestAnimationFrame(ripple);
+  }
   const doorway = entrance(textures);
   const outside = new T.PerspectiveCamera(60, 1, 0.14, 7200);
   let residence = 24,
@@ -91,11 +97,20 @@ export function interior(renderer, home, sky, exterior, textures) {
   }
   const { ceiling, lamps } = apartment(suite, textures);
   function illuminate() {
-    for (const { lamp, power } of lamps)
+    for (const { lamp, power } of shared?.lights ?? lamps)
       lamp.intensity =
-        power * (1 + nightlight * 1.85 - daylight * 0.58 + closure * 0.4);
+        power *
+        (1 +
+          nightlight * 1.85 -
+          daylight * 0.58 +
+          (shared ? 0 : closure * 0.4));
+    if (shared?.water) {
+      shared.water.uniforms.day.value = daylight;
+      shared.water.uniforms.night.value = nightlight;
+    }
     sun.intensity =
-      (2.35 + daylight * 1.1 - nightlight * 2.35) * (1 - 0.86 * closure);
+      (2.35 + daylight * 1.1 - nightlight * 2.35) *
+      (shared ? 1 : 1 - 0.86 * closure);
   }
   let daylight = 0,
     nightlight = 0;
@@ -115,7 +130,7 @@ export function interior(renderer, home, sky, exterior, textures) {
   sun.shadow.radius = 4;
   sun.shadow.normalBias = 0.009;
   sun.shadow.bias = -0.00012;
-  suite.add(sun);
+  scene.add(sun);
   suite.traverse((o) => {
     if (o.isMesh) {
       o.castShadow =
@@ -205,7 +220,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     outside.rotation.set(pitch, yaw - Math.PI / 2, 0, "YXZ");
     outside.position.set(
       -cam.position.z - 5,
-      floorEye(residence) - 1.6 + cam.position.y,
+      (shared?.height ?? floorEye(residence) - 1.6) + cam.position.y,
       cam.position.x,
     );
     const refresh = renderer.shadowMap.needsUpdate;
@@ -221,14 +236,36 @@ export function interior(renderer, home, sky, exterior, textures) {
       renderer.autoClear = autoClear;
     }
   }
-  function look(index) {
+  function look(index, animate) {
     cancelAnimationFrame(frame);
-    const [x, y, z, a] = points[index];
-    cam.position.set(x, y, z);
-    yaw = Math.PI - a;
-    pitch = index === 3 ? -0.09 : -0.14;
+    const [x, y, z, a] = shared?.view ?? rooms[index];
+    const targetPitch = index === 3 ? -0.09 : shared?.water ? -0.2 : -0.14;
+    const path = animate ? route(cam.position, index) : null;
     way = index;
-    draw();
+    if (!path) {
+      cam.position.set(x, y, z);
+      yaw = Math.PI - a;
+      pitch = targetPitch;
+      draw();
+      return;
+    }
+    if (closed && (index === 3 || cam.position.z > 5.71)) curtain();
+    const initialYaw = yaw,
+      initialPitch = pitch,
+      delta = Math.PI - a - yaw;
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const begin = performance.now(),
+      duration = clamp(path.getLength() * 235, 950, 3400);
+    function glide(now) {
+      const t = reduce.matches ? 1 : clamp((now - begin) / duration, 0, 1);
+      const ease = T.MathUtils.smoothstep(t, 0, 1);
+      path.getPointAt(ease, cam.position);
+      yaw = initialYaw + turn * ease;
+      pitch = T.MathUtils.lerp(initialPitch, targetPitch, ease);
+      draw();
+      if (t < 1) frame = requestAnimationFrame(glide);
+    }
+    frame = requestAnimationFrame(glide);
   }
   let balconyX, balconyZ;
   function viewFloor(floor, direction) {
@@ -290,7 +327,29 @@ export function interior(renderer, home, sky, exterior, textures) {
     draw();
   }
   function start(index, isPano, floor, level = residence) {
-    const arriving = !active && !isPano && !floor && !reduce.matches;
+    const destination = typeof index === "string" ? index : null;
+    const animate =
+      active &&
+      suite.visible &&
+      !destination &&
+      way !== index &&
+      !reduce.matches;
+    const arriving =
+      !active && !destination && !isPano && !floor && !reduce.matches;
+    cancelAnimationFrame(waterFrame);
+    if (shared) shared.group.visible = false;
+    if (destination && !spaces.has(destination)) {
+      const space = sharedFloor(destination, textures, sky);
+      spaces.set(destination, space);
+      scene.add(space.group);
+    }
+    shared = spaces.get(destination);
+    if (shared) {
+      shared.group.visible = true;
+      if (shared.water && !reduce.matches)
+        waterFrame = requestAnimationFrame(ripple);
+    }
+    illuminate();
     residence = level;
     entry = arriving ? 0 : 1;
     halt();
@@ -298,7 +357,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     renderer.shadowMap.needsUpdate = true;
     pano = isPano;
     balcony = !!floor;
-    suite.visible = !pano && !balcony;
+    suite.visible = !pano && !balcony && !shared;
     sphere.visible = pano;
     cam.near = balcony ? 0.14 : 0.03;
     cam.far = balcony ? 7200 : 180;
@@ -310,7 +369,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     if (balcony) {
       viewFloor(floor, "coast");
     } else if (!pano) {
-      look(index);
+      look(index, animate);
       if (arriving) {
         const begin = performance.now();
         function open(now) {
@@ -410,10 +469,8 @@ export function interior(renderer, home, sky, exterior, textures) {
     else halt();
   }
   function stride(distance, rotation = 0) {
-    if (entry < 1) {
-      entry = 1;
-      cancelAnimationFrame(frame);
-    }
+    if (!balcony && !pano) cancelAnimationFrame(frame);
+    entry = 1;
     travel = clamp(travel + distance, -0.52, 0.52);
     turning = clamp(turning + rotation, -0.29, 0.29);
     if (walkFrame !== undefined) return;
@@ -445,43 +502,13 @@ export function interior(renderer, home, sky, exterior, textures) {
       move(0, dz);
       return;
     }
-    const x = cam.position.x + dx,
-      z = cam.position.z + dz;
-    if (Math.abs(x) > 11 || z > 7.65 || z < -7.5) return;
-    const obstacles = [
-      [0, 4.9, 5.2, 1.4],
-      [0, 2.13, 4, 1.2],
-      [0, -0.93, 5.9, 1.25],
-      [-2.6, -2.1, 1, 1.5],
-      [-2.75, -4, 1.26, 1.26],
-      [2.75, -4, 1.26, 1.26],
-      [0, -2.9, 2.4, 1.6],
-      [-7.9, -2.2, 3.3, 3.5],
-      [7.9, -2.2, 3.3, 3.5],
-      [7.9, 4.6, 3.3, 3.5],
-      [0, 7.25, 8.3, 1.2],
-      [-5, -7, 3.5, 1.25],
-      [5, -7, 3.5, 1.25],
-    ];
-    if (
-      obstacles.some(
-        ([cx, cy, w, d]) =>
-          Math.abs(x - cx) < w / 2 + 0.13 && Math.abs(z + cy) < d / 2 + 0.13,
-      )
-    )
-      return;
-    const crossing = (coord, a, b) => (a - coord) * (b - coord) <= 0 && a !== b;
-    if (
-      (closure > 0 &&
-        Math.abs(x) > 11 * (1 - closure) - 0.1 &&
-        crossing(5.71, cam.position.z, z)) ||
-      (crossing(4.3, Math.abs(cam.position.x), Math.abs(x)) &&
-        (z > -2.1 || z < -3.9)) ||
-      (crossing(-1.9, cam.position.z, z) && Math.abs(x) > 5.5) ||
-      (crossing(-8.7, cam.position.x, x) && z < -2)
-    )
-      return;
-    cam.position.set(x, cam.position.y, z);
+    const count = Math.ceil(Math.hypot(dx, dz) / 0.08);
+    for (let i = 0; i < count; i++) {
+      const x = cam.position.x + dx / count,
+        z = cam.position.z + dz / count;
+      if (!(shared ? shared.canWalk(x, z) : clearAt(x, z, closure))) return;
+      cam.position.set(x, cam.position.y, z);
+    }
   }
   window.addEventListener("keydown", keys);
   return {
@@ -504,6 +531,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     step: stride,
     stop() {
       halt();
+      cancelAnimationFrame(waterFrame);
       active = false;
       drag = null;
       cancelAnimationFrame(frame);
