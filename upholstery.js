@@ -17,7 +17,7 @@ function cushion(w, h, d, seed) {
       i,
       u * w * 0.5 * (0.96 + 0.04 * v * v),
       v * h * 0.5 * (0.95 + 0.05 * u * u),
-      0.009 + d * 0.5 * fill + fold,
+      d * 0.5 * fill + fold * Math.min(1, fill * 7),
     );
     uv.setXY(i, u * w * 0.8, v * h * 0.8);
   }
@@ -77,6 +77,30 @@ export function upholstery({
   duvet.side = T.DoubleSide;
   function pillow(m, x, y, z, w, h, d, angle, tilt) {
     const face = cushion(w, h, d, x);
+    const edge = [];
+    const p = face.attributes.position;
+    for (let i = 0; i < 36; i++)
+      edge.push(new T.Vector3().fromBufferAttribute(p, i));
+    for (let i = 0; i < 22; i++)
+      edge.push(new T.Vector3().fromBufferAttribute(p, i * 37 + 36));
+    for (let i = 36; i > 0; i--)
+      edge.push(new T.Vector3().fromBufferAttribute(p, 22 * 37 + i));
+    for (let i = 22; i > 0; i--)
+      edge.push(new T.Vector3().fromBufferAttribute(p, i * 37));
+    part(
+      m,
+      new T.TubeGeometry(
+        new T.CatmullRomCurve3(edge, true),
+        116,
+        0.0055,
+        5,
+        true,
+      ).rotateX(tilt),
+      x,
+      y,
+      z,
+      angle,
+    );
     part(m, face.clone().rotateX(tilt), x, y, z, angle);
     part(m, face.rotateY(Math.PI).rotateX(tilt), x, y, z, angle);
   }
