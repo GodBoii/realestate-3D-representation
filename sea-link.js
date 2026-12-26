@@ -14,6 +14,10 @@ import { bandraSpan, spanRotation, spanCenter } from "./bandra.js";
 import { siteCenter, podium } from "./location.js";
 import { buildingDetails } from "./city-detail.js";
 
+import { gateway, gatewayCenter } from "./gateway.js";
+import { harbour } from "./harbour.js";
+import { vegetation, mapStreets } from "./map-streets.js";
+
 export function landmarks(map) {
   const origin = MercatorCoordinate.fromLngLat(siteCenter);
   const unit = origin.meterInMercatorCoordinateUnits();
@@ -38,6 +42,30 @@ export function landmarks(map) {
   district.position.y = podium;
   let renderer,
     removed = false;
+  const streets = mapStreets(map);
+  scene.add(streets.group);
+  const arch = gateway();
+  scene.add(arch);
+  const sail = harbour(streets.group);
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let refreshTimer,
+    frameTimer,
+    elapsed = 0,
+    lastTime;
+  const repaint = () => map.triggerRepaint();
+  function refresh() {
+    clearTimeout(refreshTimer);
+    if (map.isMoving() || map.getZoom() < 14.8 || map.getPitch() < 3) return;
+    refreshTimer = setTimeout(() => {
+      if (removed || map.isMoving()) return;
+      streets.refresh();
+      repaint();
+    }, 100);
+  }
+  const tiles = (event) => {
+    if (event.sourceId === "osm" && (event.tile || event.isSourceLoaded))
+      refresh();
+  };
   const inFrame = (bounds, [lon, lat]) =>
     bounds.getNorth() >= lat - 0.003 &&
     bounds.getSouth() <= lat + 0.003 &&
@@ -48,6 +76,30 @@ export function landmarks(map) {
     type: "custom",
     renderingMode: "3d",
     onAdd() {
+      map.once("load", refresh);
+      map.on("moveend", refresh);
+      document.addEventListener("visibilitychange", repaint);
+      fetch("/groves.json")
+        .then((r) => {
+          if (!r.ok) throw Error("Canopy data unavailable");
+          return r.json();
+        })
+        .then((points) => {
+          if (removed) return;
+          const woods = new Group();
+          woods.position.y = -podium;
+          vegetation(
+            woods,
+            repaint,
+            points.length,
+          )(points.map(([x, , z, size, yaw]) => [x, z, size, yaw]));
+          district.add(woods);
+          repaint();
+        })
+        .catch((err) => console.warn("Worli groves unavailable", err));
+      map.on("sourcedata", tiles);
+      motion.addEventListener("change", repaint);
+      refresh();
       new GLTFLoader()
         .loadAsync("/aurelia.glb")
         .then(({ scene: tower }) => {
@@ -78,9 +130,40 @@ export function landmarks(map) {
     render(gl, { defaultProjectionData }) {
       if (map.getPitch() < 3 || map.getZoom() < 14) return;
       const bounds = map.getBounds();
+      arch.visible = inFrame(bounds, gatewayCenter);
       span.visible = inFrame(bounds, spanCenter);
       district.visible = inFrame(bounds, siteCenter);
-      if (!span.visible && !district.visible) return;
+      streets.group.visible = map.getZoom() >= 14.8;
+      if (
+        !arch.visible &&
+        !span.visible &&
+        !district.visible &&
+        !streets.group.visible
+      )
+        return;
+      clearTimeout(frameTimer);
+      if (streets.group.visible) {
+        const now = performance.now();
+        if (!motion.matches && lastTime)
+          elapsed += Math.min(0.15, (now - lastTime) / 1000);
+        lastTime = now;
+        sail(elapsed);
+        const moving =
+          streets.update(elapsed) ||
+          span.visible ||
+          district.visible ||
+          inFrame(bounds, [72.817, 18.943]) ||
+          inFrame(bounds, [72.838, 18.921]);
+        if (
+          moving &&
+          !motion.matches &&
+          !document.hidden &&
+          map.getContainer().closest('[data-mode="map"]') &&
+          !map.isMoving()
+        ) {
+          frameTimer = setTimeout(repaint, 32);
+        }
+      }
       if (!renderer) {
         renderer = new WebGLRenderer({ canvas: map.getCanvas(), context: gl });
         renderer.autoClear = false;
@@ -93,9 +176,17 @@ export function landmarks(map) {
     },
     onRemove() {
       removed = true;
+      clearTimeout(frameTimer);
+      clearTimeout(refreshTimer);
+      document.removeEventListener("visibilitychange", repaint);
+      map.off("load", refresh);
+      map.off("moveend", refresh);
+      map.off("sourcedata", tiles);
+      motion.removeEventListener("change", repaint);
       scene.traverse((o) => {
         if (o.isMesh) {
           o.geometry.dispose();
+          o.material.map?.dispose();
           o.material.dispose();
           if (o.isInstancedMesh) o.dispose();
         }
