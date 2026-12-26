@@ -113,8 +113,36 @@ export function details(kit, id, level, X, outdoor, bridge) {
       }
     }
     if (level === 1) {
-      relief(0, -5.59, 3.15);
-      for (const k of [-1, 1]) shelf(k * 3.16, -5.45, 1.46);
+      if (id === "canopy") {
+        for (let i = -6; i <= 6; i++) {
+          const x = i * 0.49;
+          for (let j = 0; j < 5; j++)
+            shrubs.shrub(x, 0.28 + j * 0.55, -5.44, 0.84, 0.49, 32);
+        }
+        for (const k of [-1, 1])
+          box(gold, k * 3.36, 1.64, -5.32, 0.08, 3.28, 0.43);
+      } else if (id === "pearl") {
+        for (let i = -19; i <= 19; i++) {
+          const x = i * 0.179,
+            y = 2.27 + 0.27 * Math.sin(x * 2) + 0.26 * Math.cos(x * 3.1);
+          round(gold, x, (3.3 + y) * 0.5, -4.38, 0.006, 3.3 - y);
+          part(
+            i % 4 ? linen : glow,
+            new T.SphereGeometry(0.078 + Math.sin(i) * 0.017, 16, 10),
+            x,
+            y,
+            -4.38,
+          );
+        }
+        for (const k of [-1, 1]) shelf(k * 3.76, -5.45, 1.58);
+      } else if (id === "haven") {
+        part(glow, new T.CircleGeometry(0.89, 64), 0, 1.83, -5.61);
+        for (let j = -4; j <= 4; j++)
+          box(wood, 0, 1.83 + j * 0.188, -5.57, 2.38, 0.026, 0.046);
+        for (const k of [-1, 1]) shelf(k * 2.74, -5.45, 1.4);
+      } else {
+        for (let i = -2; i <= 2; i++) relief(i * 1.66, -5.59, 1.48);
+      }
       wash(0, 2.57, -4.72);
     }
     if (bridge) {
