@@ -1,0 +1,236 @@
+import { spanCenter } from "./bandra.js";
+import { siteCenter } from "./location.js";
+import { landmarks } from "./sea-link.js";
+import { imagery, streets, streetNames, finishWalls } from "./streets.js";
+import { Map, Marker, setWorkerUrl } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "maplibre-gl/dist/maplibre-gl.css";
+setWorkerUrl(workerUrl);
+const places = [
+  [...siteCenter, 16.8],
+  [...spanCenter, 16.8],
+  [72.829, 18.998, 15.4],
+  [72.8238, 18.943, 15],
+  [72.866, 19.066, 15],
+  [72.8347, 18.922, 16],
+  [72.863, 19.072, 11],
+];
+export function build(container, open, toast) {
+  const home = places[0].slice(0, 2);
+  const root = location.origin;
+  const vector = (url, other = {}) => ({
+    type: "vector",
+    tiles: [url],
+    ...other,
+  });
+  const base = (id, type, layer, paint, extra = {}) => ({
+    id,
+    type,
+    source: "osm",
+    "source-layer": layer,
+    paint,
+    ...extra,
+  });
+  const building = (width, depth, h, baseHeight, color) => ({
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+          [-1, -1],
+        ].map(([x, y]) => [
+          home[0] + (width * x) / 210520,
+          home[1] + (depth * y) / 222640,
+        ]),
+      ],
+    },
+    properties: { h, baseHeight, color },
+  });
+  const outline = [
+    building(44, 33, 7, 0, "#ba8054"),
+    building(23, 16, 119, 7, "#b87943"),
+  ];
+  for (let i = 0; i < 31; i++)
+    outline.push(building(27, 20, 8 + i * 3.6, 7 + i * 3.6, "#ffe3a2"));
+  const style = {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    light: { anchor: "map", position: [1.2, 119, 48], intensity: 0.42 },
+    sources: {
+      imagery,
+      site: {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: outline },
+      },
+      osm: {
+        type: "vector",
+        url: "https://tiles.openfreemap.org/planet",
+        attribution:
+          '<a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a>',
+      },
+      city: vector(root + "/city/{x}-{y}.pbf", {
+        minzoom: 14,
+        maxzoom: 14,
+        bounds: [72.76, 18.88, 72.99, 19.28],
+        attribution:
+          '<a href="/footprints-license.txt" target="_blank">Microsoft</a> · <a href="https://sites.research.google/gr/open-buildings/">Google Open Buildings v3 (CC BY 4.0), adapted</a>',
+      }),
+    },
+    layers: [
+      {
+        id: "bg",
+        type: "background",
+        paint: { "background-color": "#313746" },
+      },
+      base("parks", "fill", "landcover", { "fill-color": "#344947" }),
+      base("sea", "fill", "water", { "fill-color": "#13293a" }),
+      ...streets,
+      streetNames,
+      {
+        id: "concept",
+        type: "fill-extrusion",
+        source: "site",
+        paint: {
+          "fill-extrusion-base": ["get", "baseHeight"],
+          "fill-extrusion-height": ["get", "h"],
+          "fill-extrusion-color": ["get", "color"],
+        },
+      },
+      base(
+        "labels",
+        "symbol",
+        "place",
+        {
+          "text-color": "#faf2df",
+          "text-halo-color": "#242632",
+          "text-halo-width": 1.6,
+        },
+        {
+          layout: {
+            "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 14,
+          },
+        },
+      ),
+    ],
+  };
+  const map = new Map({
+    container,
+    canvasContextAttributes: { antialias: true },
+    style,
+    center: home,
+    zoom: 16.8,
+    pitch: 58,
+    bearing: -28,
+    maxPitch: 75,
+    maxZoom: 19,
+    minZoom: 10,
+    maxBounds: [
+      [72.57, 18.68],
+      [73.21, 19.52],
+    ],
+    attributionControl: { compact: true },
+    transformRequest: (url, type) => {
+      const match =
+        type === "Tile" &&
+        url.match(/openfreemap.org.*\/14\/(1150[4-6])\/(73(?:08|09|10|11))\.pbf/);
+      return {
+        url: match ? root + "/" + match[1] + "-" + match[2] + ".pbf" : url,
+      };
+    },
+  });
+  map.once("style.load", () => {
+    finishWalls(map);
+    map.addLayer(landmarks(map), "names");
+  });
+  let flat = false;
+  map.on("pitch", () => {
+    const overhead = map.getPitch() < 3;
+    if (flat === overhead || !map.getLayer("buildings")) return;
+    flat = overhead;
+    for (const id of [
+      "shadow",
+      "piers",
+      "rails",
+      "decks",
+      "buildings",
+      "caps",
+      "services",
+      "concept",
+    ])
+      map.setLayoutProperty(id, "visibility", flat ? "none" : "visible");
+  });
+  const btn = document.createElement("button");
+  btn.textContent = "Aurelia ↗";
+  btn.className = "site";
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    open();
+  };
+  new Marker({ element: btn, anchor: "bottom", offset: [0, -12] })
+    .setLngLat(home)
+    .addTo(map);
+  let warned = false;
+  map.on("error", (e) => {
+    console.warn(e.error.message);
+    if (!warned) {
+      warned = true;
+      toast("Some map data could not load. Check your connection.");
+    }
+  });
+  map.on("click", (e) => {
+    if (map.queryRenderedFeatures(e.point, { layers: ["concept"] }).length) {
+      open();
+      return;
+    }
+    const feature = map.queryRenderedFeatures(e.point, {
+      layers: ["buildings"],
+    })[0];
+    if (feature)
+      toast(
+        (feature.properties.mapped
+          ? "OpenStreetMap model · "
+          : "Estimated height · ") +
+          feature.properties.h +
+          " m",
+      );
+  });
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  function go(n) {
+    document.querySelector("#photo img").src = "/locations/" + n + ".jpg";
+    const [x, y, zoom] = places[n];
+    map.flyTo({
+      center: [x, y],
+      zoom: n === 1 && container.clientWidth < 600 ? 16.1 : zoom,
+      pitch: n === 6 ? 10 : 58,
+      bearing: n === 1 ? 75 : -28,
+      duration: reduced.matches ? 0 : 1850,
+    });
+  }
+  return {
+    start() {
+      map.resize();
+      go(0);
+    },
+    stop() {
+      map.stop();
+    },
+    go,
+    control(action) {
+      if (action === "reset") {
+        document.querySelector("#place").value = 0;
+        go(0);
+      } else if (action === "pitch")
+        map.easeTo({
+          pitch: map.getPitch() > 1 ? 0 : 58,
+          duration: reduced.matches ? 0 : 450,
+        });
+      else action === "zoom" ? map.zoomIn() : map.zoomOut();
+    },
+  };
+}
