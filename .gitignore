@@ -8,3 +8,4 @@ tools/*.gz
 tools/links.csv
 *.blend1
 .env*
+tools/exterior-cache/
