@@ -26,6 +26,7 @@ import {
   Minus,
   RotateCcw,
   Move3d,
+  Footprints,
   Layers,
   Navigation,
   LocateFixed,
@@ -55,6 +56,7 @@ const icons = () =>
       Minus,
       RotateCcw,
       Move3d,
+      Footprints,
       Layers,
       Navigation,
       LocateFixed,
@@ -78,6 +80,7 @@ let previous = "home",
   city,
   loading,
   atlas,
+  playing = false,
   timer,
   slide = 0,
   notice,
@@ -157,7 +160,11 @@ function picture(src) {
   )
     .map((x) => '<img draggable="false" alt="" src="/' + x + '.webp">')
     .join("");
+  showLayer(layer);
+}
+function showLayer(layer) {
   const old = media.lastElementChild;
+  old?.querySelector("video")?.pause();
   media.append(layer);
   if (old) {
     layer
@@ -177,19 +184,60 @@ const captions = [
   rooms[3],
   "Aurelia at night",
 ];
-function autoplay() {
-  clearInterval(timer);
-  timer = setInterval(() => {
-    slide = (slide + 1) % highlights.length;
-    gallery();
-  }, 5000);
+function advanceTour() {
+  if (mode !== "film" || !playing) return;
+  slide = (slide + 1) % highlights.length;
+  gallery();
+}
+function exteriorShot() {
+  let video = media.lastElementChild?.querySelector("video");
+  if (!video) {
+    const layer = document.createElement("div");
+    layer.className = "photo exterior";
+    video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.poster = "/t1.webp";
+    video.src = "/aurelia-exterior.mp4";
+    layer.append(video);
+    showLayer(layer);
+    const current = () =>
+      mode === "film" && slide === 0 && layer === media.lastElementChild;
+    video.onended = () => {
+      if (current()) advanceTour();
+    };
+    video.ontimeupdate = () => {
+      const bar = main.querySelector(".progress");
+      if (current() && bar && video.duration)
+        bar.style.width = (100 * video.currentTime) / video.duration + "%";
+    };
+    video.onerror = () => {
+      if (!current()) return;
+      picture("t1");
+      if (playing) timer = setTimeout(advanceTour, 5000);
+    };
+  }
+  if (playing)
+    video.play().catch((error) => {
+      if (error.name === "NotAllowedError" && mode === "film" && slide === 0) {
+        playing = false;
+        gallery();
+      }
+    });
+  else video.pause();
 }
 function gallery() {
   const film = mode === "film",
     a = mode === "amenities",
     names = film ? captions : a ? amenities : rooms;
   const n = film ? slide : a ? amenity : room;
-  picture(film ? highlights[n] : a ? "r" + n + "3" : "r" + n);
+  clearTimeout(timer);
+  if (film && n === 0) exteriorShot();
+  else {
+    picture(film ? highlights[n] : a ? "r" + n + "3" : "r" + n);
+    if (film && playing) timer = setTimeout(advanceTour, 5000);
+  }
   main.innerHTML =
     back(
       a || film || !world ? "home" : "plan",
@@ -212,7 +260,7 @@ function gallery() {
     names.length +
     circle("next", "chevron-right", "Next") +
     (film
-      ? circle("toggle", timer ? "pause" : "play", timer ? "Pause" : "Play")
+      ? circle("toggle", playing ? "pause" : "play", playing ? "Pause" : "Play")
       : !a
         ? circle("detail", "expand", "Inspect room") +
           circle("lamp", "lightbulb", "Toggle lighting") +
@@ -225,7 +273,9 @@ function gallery() {
         : "") +
     "</div></article>" +
     (film
-      ? '<div class="progress ' + (timer ? "running" : "") + '"></div>'
+      ? '<div class="progress ' +
+        (playing && n !== 0 ? "running" : "") +
+        '"></div>'
       : '<div class="thumbs">' +
         names
           .map(
@@ -275,6 +325,7 @@ function panel(plan) {
     circle("zoom", "plus", "Zoom in") +
     circle("out", "minus", "Zoom out") +
     circle("reset", "rotate-ccw", "Reset view") +
+    (plan ? "" : circle("street", "footprints", "Street view at eye level")) +
     '</div><div class="hint">' +
     icon("move-3d") +
     'Drag to orbit</div><div id="pins"></div>';
@@ -309,8 +360,9 @@ async function switchView(next) {
   if (dialog.open) dialog.close();
   clearTimeout(notice);
   $("#status").textContent = "";
-  clearInterval(timer);
-  timer = null;
+  clearTimeout(timer);
+  playing = false;
+  media.querySelector("video")?.pause();
   document.body.classList.remove("menuOpen", "inspect");
   if (next === "balcony") previous = mode;
   document.body.classList.toggle(
@@ -384,15 +436,11 @@ async function switchView(next) {
         media.lastElementChild &&
         $(".load")
       ) {
-        const cover = media.lastElementChild.cloneNode(true);
-        cover.classList.add("handover");
-        $("#scene").append(cover);
-        cover
-          .animate(
-            [{ opacity: 1 }, { opacity: 0.96, offset: 0.17 }, { opacity: 0 }],
-            { duration: 950, easing: "ease-in-out" },
-          )
-          .finished.then(() => cover.remove());
+        // Pass through a brief dark exposure so the two silhouettes never overlap.
+        $("#model").animate(
+          [{ filter: "brightness(.24)" }, { filter: "brightness(1)" }],
+          { duration: 540, easing: "ease-out" },
+        );
       }
       $(".load")?.remove();
       document.body.classList.remove("preparing");
@@ -512,7 +560,7 @@ async function switchView(next) {
   } else {
     if (mode === "film") {
       slide = 0;
-      autoplay();
+      playing = !reduced.matches;
     }
     gallery();
   }
@@ -603,9 +651,8 @@ document.addEventListener("click", async (e) => {
   )
     return show(go);
   if (go === "contact") {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
+    if (playing) {
+      playing = false;
       gallery();
     }
     return contact();
@@ -639,7 +686,7 @@ document.addEventListener("click", async (e) => {
     ["tv", "channel", "zoom", "out", "reset"].includes(go)
   )
     return world.tour.control(go);
-  if (["zoom", "out", "reset", "pitch"].includes(go))
+  if (["zoom", "out", "reset", "pitch", "street"].includes(go))
     return (mode === "map" ? city : world)?.control(go);
   if (go === "higher" || go === "lower")
     return changeFloor(
@@ -654,10 +701,7 @@ document.addEventListener("click", async (e) => {
     return document.body.classList.toggle("inspect");
   }
   if (go === "toggle") {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    } else autoplay();
+    playing = !playing;
     gallery();
     return;
   }
@@ -673,7 +717,6 @@ document.addEventListener("click", async (e) => {
     if (mode === "amenities") amenity = step(amenity, 4);
     if (mode === "film") {
       slide = step(slide, highlights.length);
-      if (timer) autoplay();
     }
     gallery();
   }
