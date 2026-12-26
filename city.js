@@ -3,21 +3,36 @@ import { siteCenter } from "./location.js";
 import { gatewayCenter } from "./gateway.js";
 import { landmarks } from "./sea-link.js";
 import { imagery, streets, streetNames, finishWalls } from "./streets.js";
-import { Map, Marker, setWorkerUrl } from "maplibre-gl";
+import { Protocol } from "pmtiles";
+import { Map, Marker, addProtocol, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 setWorkerUrl(workerUrl);
-const places = [
-  [...siteCenter, 17.08],
-  [...spanCenter, 16.8],
-  [72.829, 18.998, 15.95],
-  [72.8238, 18.943, 15],
-  [72.866, 19.066, 15.75],
-  [...gatewayCenter, 17.85],
-  [72.863, 19.072, 11],
+addProtocol("pmtiles", new Protocol().tile);
+const mumbai = [
+  ["Aurelia, Worli", ...siteCenter, 17.08],
+  ["Bandra–Worli Sea Link", ...spanCenter, 16.8],
+  ["Lower Parel", 72.829, 18.998, 15.95],
+  ["Marine Drive", 72.8238, 18.943, 15],
+  ["Bandra Kurla Complex", 72.866, 19.066, 15.75],
+  ["Gateway of India", ...gatewayCenter, 17.85],
+  ["Mumbai", 72.863, 19.072, 11],
 ];
+const naviMumbai = [
+  ["Vashi", 72.9995, 19.0704, 16.35],
+  ["Sanpada", 73.0091, 19.0614, 16.4],
+  ["Nerul", 73.0165, 19.0335, 16.4],
+  ["Seawoods", 73.0178, 19.0219, 16.35],
+  ["CBD Belapur", 73.0393, 19.0159, 16.45],
+  ["Kharghar", 73.0612, 19.0344, 16.35],
+  ["Kopar Khairane", 73.004, 19.1037, 16.3],
+  ["Ghansoli", 73.0014, 19.1188, 16.3],
+  ["Airoli", 72.995, 19.154, 16.3],
+  ["New Panvel", 73.123, 18.997, 16.2],
+];
+const places = [...mumbai, ...naviMumbai];
 export function build(container, open, toast) {
-  const home = places[0].slice(0, 2);
+  const home = siteCenter;
   const root = location.origin;
   const vector = (url, other = {}) => ({
     type: "vector",
@@ -76,7 +91,7 @@ export function build(container, open, toast) {
       city: vector(root + "/city/{x}-{y}.pbf", {
         minzoom: 14,
         maxzoom: 14,
-        bounds: [72.76, 18.88, 72.99, 19.28],
+        bounds: [72.76, 18.88, 73.1645, 19.28],
         attribution:
           '<a href="/footprints-license.txt" target="_blank">Microsoft</a> · <a href="https://sites.research.google/gr/open-buildings/">Google Open Buildings v3 (CC BY 4.0), adapted</a>',
       }),
@@ -110,6 +125,34 @@ export function build(container, open, toast) {
         };
       }),
       streetNames,
+      base(
+        "stations",
+        "symbol",
+        "poi",
+        {
+          "text-color": "#ffdfa1",
+          "text-halo-color": "#142032",
+          "text-halo-width": 2,
+        },
+        {
+          minzoom: 14,
+          filter: [
+            "all",
+            ["==", ["get", "class"], "railway"],
+            ["in", ["get", "subclass"], ["literal", ["station", "subway"]]],
+          ],
+          layout: {
+            "text-field": [
+              "concat",
+              ["coalesce", ["get", "name:en"], ["get", "name"], ""],
+              ["case", ["==", ["get", "subclass"], "subway"], " · Metro", ""],
+            ],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 13,
+            "text-max-width": 12,
+          },
+        },
+      ),
       {
         id: "concept",
         type: "fill-extrusion",
@@ -144,7 +187,7 @@ export function build(container, open, toast) {
     canvasContextAttributes: { antialias: true },
     style,
     center: home,
-    zoom: places[0][2],
+    zoom: places[0][3],
     pitch: 58,
     bearing: -28,
     maxPitch: 75,
@@ -152,10 +195,16 @@ export function build(container, open, toast) {
     minZoom: 10,
     maxBounds: [
       [72.57, 18.68],
-      [73.21, 19.52],
+      [73.39, 19.52],
     ],
     attributionControl: { compact: true },
     transformRequest: (url, type) => {
+      // At z14 the eastern archive starts at column 11513 (72.97119° E).
+      const tile = type === "Tile" && url.match(/\/city\/(\d+)-(\d+)\.pbf$/);
+      if (tile && +tile[1] >= 11513)
+        return {
+          url: `pmtiles://${root}/navi.pmtiles/14/${tile[1]}/${tile[2]}`,
+        };
       const match =
         type === "Tile" &&
         url.match(
@@ -224,8 +273,14 @@ export function build(container, open, toast) {
   });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function go(n) {
-    document.querySelector("#photo img").src = "/locations/" + n + ".jpg";
-    const [x, y, zoom] = places[n];
+    const photo = document.querySelector("#photo");
+    const eastern = n >= mumbai.length;
+    photo.style.display = eastern ? "none" : "";
+    if (!eastern) photo.querySelector("img").src = "/locations/" + n + ".jpg";
+    document.querySelector(".places .over").textContent = eastern
+      ? "Navi Mumbai · 3D map"
+      : "Mumbai · 3D map";
+    const [, x, y, zoom] = places[n];
     map.flyTo({
       center: [x, y],
       zoom: n === 1 && container.clientWidth < 600 ? 16.1 : zoom,
@@ -236,6 +291,18 @@ export function build(container, open, toast) {
   }
   return {
     start() {
+      const picker = document.querySelector("#place");
+      picker.replaceChildren();
+      for (const [label, entries] of [
+        ["Mumbai", mumbai],
+        ["Navi Mumbai", naviMumbai],
+      ]) {
+        const group = document.createElement("optgroup");
+        group.label = label;
+        for (const entry of entries)
+          group.append(new Option(entry[0], places.indexOf(entry)));
+        picker.append(group);
+      }
       map.resize();
       go(0);
     },
