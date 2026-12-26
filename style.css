@@ -1525,3 +1525,14 @@ dialog:has(.directory) {
     font-size: 12px;
   }
 }
+
+#level {
+  width: 3.8em;
+}
+#way {
+  max-width: min(160px, 41vw);
+}
+#way optgroup {
+  color: #f6d49c;
+  background: #121922;
+}
