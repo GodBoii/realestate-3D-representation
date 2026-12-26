@@ -97,6 +97,15 @@ export function landmarks(base, glow) {
     if (id !== "saffron") {
       part(glass, 0, 2, 0, 32, 4, 22);
       part(bronze, 0, 3.7, 13, 13, 0.36, 5);
+      part(light, 0, 3.49, 15.25, 12.6, 0.065, 0.12);
+      part(glass, 0, 2, 12.46, 9, 3, 0.58);
+      for (const side of [-1, 1]) {
+        part(oak, side * 1.05, 1.97, 12.87, 2.06, 2.89, 0.19);
+        part(bronze, side * 0.18, 1.87, 13.04, 0.059, 1.07, 0.12);
+        for (let j = 0; j < 11; j++)
+          part(bronze, side * (2.2 + j * 0.21), 2, 12.91, 0.075, 2.96, 0.26);
+        part(light, side * 2.14, 2, 12.94, 0.038, 2.96, 0.14);
+      }
       for (let j = -15; j <= 15; j += 3) part(stone, j, 2, 11.4, 0.42, 4, 0.48);
     }
     for (let n = 0; n < levels; n++) {
