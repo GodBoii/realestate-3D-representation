@@ -1,3 +1,5 @@
+import { forecourts } from "./forecourts.js";
+import { propertyTour } from "./property-tour.js";
 import { landmarks, offSite } from "./landmarks.js";
 import { buildingDetails } from "./city-detail.js";
 import { landscape, terraces } from "./landscape.js";
@@ -99,6 +101,7 @@ export async function build(root, onSelect, enter) {
   const roads = streets(base, site.roads, textures, groves, site.curbs);
   let power = 1;
   scene.add(tower, blocks, base, sun, fill, ambient, home);
+  const visits = propertyTour(render, scene, sky, textures);
   const tour = interior(render, home, sky, scene, textures);
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
@@ -138,6 +141,7 @@ export async function build(root, onSelect, enter) {
   const hits = [],
     glow = new Set();
   landmarks(base, glow);
+  forecourts(base, site, textures, glow);
   floors.forEach((f, i) => {
     f.userData.y = f.position.y;
     f.traverse((o) => {
@@ -230,6 +234,7 @@ export async function build(root, onSelect, enter) {
       if (!tween) setCamera();
     } else {
       size();
+      visits.refresh();
       tour.draw();
     }
   }).observe(root);
@@ -302,6 +307,7 @@ export async function build(root, onSelect, enter) {
         " 48%)";
     render.shadowMap.needsUpdate = true;
     tour.light(day, night);
+    visits.illuminate(day, night);
     dirty = true;
   }
   controls.addEventListener("start", () => {
@@ -542,6 +548,26 @@ export async function build(root, onSelect, enter) {
     light,
     select,
     tour,
+    visit(b, n, root, planView) {
+      size();
+      controls.enabled = false;
+      tween = dolly = null;
+      plan = false;
+      ground.load();
+      shadowArea(false);
+      home.visible = marker.visible = false;
+      tower.visible = blocks.visible = base.visible = true;
+      for (const level of floors) level.position.y = level.userData.y;
+      tower.getObjectByName("Podium").position.y = 0;
+      dome.opacity.value =
+        blocks.material.uniforms.fade.value =
+        terrain.opacity =
+        sea.alpha.value =
+          1;
+      scene.fog = fog;
+      roads.light(0, power);
+      visits.start(b, n, root, planView);
+    },
     inside(index, pano, floor) {
       size();
       controls.enabled = false;
@@ -565,6 +591,7 @@ export async function build(root, onSelect, enter) {
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
     },
     stop() {
+      visits.stop();
       tour.stop();
       active = false;
       cancelAnimationFrame(frame);
@@ -572,20 +599,23 @@ export async function build(root, onSelect, enter) {
     control(go) {
       dolly = null;
       if (go === "street" && !plan && !tween) {
+        if (property) controls.minDistance = 5;
         dolly = {
           time: performance.now(),
           duration: 1650,
           dest: property
-            ? new T.Vector3(property.x, 4, property.z)
+            ? new T.Vector3(property.x, -4.65, property.z + 12)
             : new T.Vector3(0, 5.4, 0),
           from: controls.target.clone(),
           origin: camera.position.clone(),
           end: property
-            ? new T.Vector3(property.x - 10, -5.32, property.z + 31)
+            ? new T.Vector3(property.x - 2.8, -5.22, property.z + 25)
             : new T.Vector3(-46, -5.32, 28),
         };
-      } else if (go === "reset") setCamera();
-      else
+      } else if (go === "reset") {
+        if (property) controls.minDistance = 34;
+        setCamera();
+      } else
         camera.position
           .sub(controls.target)
           .multiplyScalar(go === "zoom" ? 0.8 : 1.25)
