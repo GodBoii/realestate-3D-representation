@@ -1,9 +1,11 @@
 import * as T from "three";
-export function streets(base, roads,textures) {
+export function streets(base, roads, textures, groves) {
   const lanes = [],
+    laneUV = [],
+    moving = [],
     lights = [],
     colors = [],
-    trees = [];
+    trees = [...groves];
   let seed = 7182;
   function random() {
     seed = (seed * 16807) % 2147483647;
@@ -19,8 +21,20 @@ export function streets(base, roads,textures) {
     let travelled = 0,
       pier = 15,
       lamp = 10,
+      sapling = 5 + random() * 7,
       car = 6 + random() * 30;
     const half = width / 2;
+    const lengthTotal = path
+      .slice(1)
+      .reduce(
+        (sum, [x, z], j) => sum + Math.hypot(x - path[j][0], z - path[j][1]),
+        0,
+      );
+    const animate =
+      width >= 6 &&
+      lengthTotal > 82 &&
+      path.some(([x, z]) => Math.hypot(x, z) < 790);
+    const route = [];
     const roadY = layer ? -1 + 5 * (layer - 1) : -6.87 + width * 0.006;
     for (let i = 1; i < path.length; i++) {
       const [x, z] = path[i - 1],
@@ -41,6 +55,49 @@ export function streets(base, roads,textures) {
         c = point(length + 0.15, -half),
         d = point(length + 0.15, half);
       lanes.push(...a, ...b, ...c, ...b, ...d, ...c);
+      for (const [s, t] of [
+        [0, -half],
+        [0, half],
+        [length, -half],
+        [0, half],
+        [length, half],
+        [length, -half],
+      ])
+        laneUV.push(t, travelled + s, half);
+      if (animate)
+        route.push({
+          x,
+          z,
+          dx,
+          dz,
+          angle,
+          start: travelled,
+          end: travelled + length,
+        });
+      if (!layer && width >= 4.8)
+        for (; sapling < travelled + length; sapling += 8 + random() * 12) {
+          const side = random() < 0.54 ? -1 : 1;
+          const [tx, ty, tz] = point(
+            sapling - travelled,
+            side * (half + 1.7 + random() * 1.7),
+          );
+          if (Math.abs(tx) < 26 && Math.abs(tz) < 20) continue;
+          trees.push([
+            tx,
+            ty - 0.22,
+            tz,
+            6.2 + random() * 6.8,
+            random() * Math.PI,
+          ]);
+          if (width > 7 && random() > 0.38)
+            trees.push([
+              tx + dx * 4,
+              ty - 0.22,
+              tz + dz * 4,
+              4 + random() * 5,
+              random() * Math.PI,
+            ]);
+        }
       if (layer) {
         box(
           ...point(length / 2, 0, -0.65),
@@ -116,15 +173,25 @@ export function streets(base, roads,textures) {
           }
           lights.push(...point(loc, side - 1.32, 6.89));
           colors.push(1, 0.69, 0.32);
-          if (near && !layer && width > 7) {
-            const tree = point(loc, -half - 2.3, 5.3 + random() * 2);
-            trees.push(tree);
-            box(tree[0], roadY + 3.15, tree[2], 0.32, 6.3, 0.32, 0, 0x604a33);
-          }
         }
         for (; car < travelled + length; car += 16 + random() * 41) {
           const side = random() > 0.5 ? 1 : -1,
             loc = car - travelled;
+          if (animate) {
+            moving.push({
+              route,
+              lengthTotal,
+              side,
+              offset: car,
+              width,
+              roadY,
+              speed: side * (width > 8 ? 10 : 6.5),
+              paint: [0xe2e2db, 0x333944, 0xa9b4c2, 0x6a2e20, 0xc8c6be][
+                Math.floor(random() * 5)
+              ],
+            });
+            continue;
+          }
           if (near) {
             const color = [0xb7b9b5, 0x363f4c, 0xd5d5cd, 0x90382c, 0x303033][
               Math.floor(random() * 5)
@@ -188,16 +255,48 @@ export function streets(base, roads,textures) {
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(lanes, 3));
   geo.computeVertexNormals();
-  const uv=[];
-  for(let i=0;i<lanes.length;i+=3)uv.push(lanes[i]/6,lanes[i+2]/6);
-  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute("lane", new T.Float32BufferAttribute(laneUV, 3));
+  const uv = [];
+  for (let i = 0; i < lanes.length; i += 3)
+    uv.push(lanes[i] / 6, lanes[i + 2] / 6);
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   const asphalt = new T.MeshStandardMaterial({
     ...textures.asphalt,
-    normalScale:new T.Vector2(.32,.32),
-    roughness:.92,color:0x999a9f,
+    normalScale: new T.Vector2(0.32, 0.32),
+    roughness: 0.92,
+    color: 0x999a9f,
     side: T.DoubleSide,
     transparent: true,
   });
+  const lampPower = { value: 0 };
+  asphalt.onBeforeCompile = (shader) => {
+    shader.uniforms.lampPower = lampPower;
+    shader.vertexShader =
+      "attribute vec3 lane; varying vec3 roadCoord;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n roadCoord=lane;",
+      );
+    shader.fragmentShader =
+      "uniform float lampPower;varying vec3 roadCoord;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+      float lateral=roadCoord.x, span=roadCoord.z;
+      float gutter=span-abs(lateral);
+      float wear=abs(abs(lateral)-span*.46);
+      float tracks=exp(-pow(abs(wear-.68)*3.1,2.));
+      float aggregateTone=texture2D(map,vMapUv*.18).r;
+      float pools=exp(-pow(abs(mod(roadCoord.y+5.,30.)-15.)*.16,2.)-pow(abs(lateral-span+2.)*.24,2.));
+      diffuseColor.rgb*=clamp(.57+aggregateTone*1.18+.25*tracks,.52,1.22)*(.5+.5*smoothstep(0.,.55,gutter));
+      totalEmissiveRadiance+=vec3(.093,.052,.018)*pools*lampPower*step(3.,span);`,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor-.12*tracks,.42,.98);",
+        );
+  };
   const road = new T.Mesh(geo, asphalt);
   road.receiveShadow = true;
   base.add(road);
@@ -226,74 +325,146 @@ export function streets(base, roads,textures) {
  }`,
   });
   base.add(new T.Points(g, bulbs));
-  // Cut small, overlapping leaf clusters into the canopy silhouettes.
-  const leafSheet = document.createElement("canvas");
-  leafSheet.width = leafSheet.height = 256;
-  const ctx = leafSheet.getContext("2d");
-  for (let k = 0; k < 1800; k++) {
-    const shade = 0.45 + random() * 0.55;
-    ctx.fillStyle =
-      "rgb(" +
-      Math.round(226 * shade) +
-      "," +
-      Math.round(255 * shade) +
-      "," +
-      Math.round(185 * shade) +
-      ")";
-    ctx.beginPath();
-    ctx.ellipse(
-      random() * 256,
-      random() * 256,
-      3 + random() * 5,
-      1 + random() * 2,
-      random() * Math.PI,
-      0,
-      Math.PI * 2,
+  const leaves = streetTrees(base, trees);
+  const cars = traffic(base, moving);
+  detail.castShadow = detail.receiveShadow = true;
+  return {
+    update: cars.update,
+    light(fade, brightness) {
+      mat.opacity = asphalt.opacity = 1 - fade;
+      for (const m of leaves) m.opacity = 1 - fade;
+      bulbs.uniforms.power.value = lampPower.value = (1 - fade) * brightness;
+      cars.light(fade, brightness);
+    },
+  };
+}
+
+function streetTrees(base, trees) {
+  const transform = new T.Object3D();
+  return [0, 1, 2].map((index) => {
+    const map = new T.TextureLoader().load("/canopy-" + index + ".png");
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    const mat = new T.MeshLambertMaterial({
+      map,
+      alphaTest: 0.27,
+      side: T.DoubleSide,
+      transparent: true,
+    });
+    mat.forceSinglePass = true;
+    const mesh = new T.InstancedMesh(
+      new T.PlaneGeometry(1, 1),
+      mat,
+      trees.length,
     );
-    ctx.fill();
-  }
-  const leafMap = new T.CanvasTexture(leafSheet);
-  leafMap.wrapS = leafMap.wrapT = T.RepeatWrapping;
-  leafMap.colorSpace = T.SRGBColorSpace;
-  const leaves = new T.MeshStandardMaterial({
-    map: leafMap,
-    alphaTest: 0.44,
-    side: T.DoubleSide,
-    roughness: 1,
+    trees.forEach(([x, y, z, size, rotation], i) => {
+      transform.position.set(x, y + size * (index === 2 ? 0.62 : 0.393), z);
+      transform.rotation.set(
+        index === 2 ? -Math.PI / 2 : 0,
+        rotation + (index * Math.PI) / 2,
+        0,
+        "YXZ",
+      );
+      transform.scale.set(
+        size * (0.94 + 0.12 * Math.sin(x)),
+        size * (index === 2 ? 0.85 : 1),
+        1,
+      );
+      transform.updateMatrix();
+      mesh.setMatrixAt(i, transform.matrix);
+      mesh.setColorAt(
+        i,
+        new T.Color(1.31 + 0.29 * Math.sin(x), 1.54 + 0.27 * Math.cos(z), 1.19),
+      );
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    base.add(mesh);
+    return mat;
+  });
+}
+
+function traffic(base, cars) {
+  const mat = new T.MeshStandardMaterial({
+    roughness: 0.37,
+    metalness: 0.32,
     transparent: true,
   });
-  const canopy = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
-    leaves,
-    trees.length * 26,
+  const lights = new T.MeshBasicMaterial({ transparent: true });
+  const parts = new T.InstancedMesh(new T.BoxGeometry(), mat, cars.length * 4);
+  const lamps = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    lights,
+    cars.length * 4,
   );
-  const tmp = new T.Object3D();
-  let i = 0;
-  for (const [x, y, z] of trees)
-    for (let k = 0; k < 26; k++) {
-      tmp.position.set(
-        x + random() * 5 - 2.5,
-        y + random() * 2,
-        z + random() * 5 - 2.5,
-      );
-      tmp.rotation.set(random(), random(), random());
-      tmp.scale.set(0.63 + random(), 0.58 + random(), 0.8 + random());
-      tmp.updateMatrix();
-      canopy.setMatrixAt(i, tmp.matrix);
-      canopy.setColorAt(
-        i++,
-        new T.Color().setHSL(
-          0.235 + random() * 0.04,
-          0.54,
-          0.065 + random() * 0.135,
-        ),
-      );
-    }
-  canopy.castShadow = canopy.receiveShadow = true;
-  detail.castShadow = detail.receiveShadow = true;
-  base.add(canopy);
-  return (fade, brightness) => {
-    mat.opacity = asphalt.opacity = leaves.opacity = 1 - fade;
-    bulbs.uniforms.power.value = (1 - fade) * brightness;
+  const temp = new T.Object3D(),
+    tint = new T.Color();
+  for (const mesh of [parts, lamps]) {
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    base.add(mesh);
+  }
+  parts.receiveShadow = true;
+  cars.forEach(({ paint }, i) => {
+    [paint, 0x24323b, paint, 0x191715].forEach((c, j) =>
+      parts.setColorAt(i * 4 + j, tint.set(c)),
+    );
+    [0xffefd5, 0xffefd5, 0xff2f11, 0xff2f11].forEach((c, j) =>
+      lamps.setColorAt(i * 4 + j, tint.set(c)),
+    );
+  });
+  function update(time) {
+    cars.forEach(
+      ({ route, lengthTotal, side, offset, width, roadY, speed }, i) => {
+        const distance = T.MathUtils.euclideanModulo(
+          offset + time * speed,
+          lengthTotal,
+        );
+        const seg = route.find((r) => r.end >= distance) ?? route.at(-1);
+        const along = distance - seg.start;
+        const { dx, dz } = seg;
+        const x = seg.x + along * dx - side * width * 0.23 * dz,
+          z = seg.z + along * dz + side * width * 0.23 * dx;
+        const size = T.MathUtils.smoothstep(
+          Math.min(distance, lengthTotal - distance),
+          0,
+          5,
+        );
+        temp.rotation.y = seg.angle;
+        function part(mesh, j, lateral, up, forward, w, h, d) {
+          temp.position.set(
+            x + size * (lateral * dz + forward * dx),
+            roadY + up * size,
+            z + size * (forward * dz - lateral * dx),
+          );
+          temp.scale.set(w * size, h * size, d * size);
+          temp.updateMatrix();
+          mesh.setMatrixAt(i * 4 + j, temp.matrix);
+        }
+        part(parts, 0, 0, 0.61, 0, 1.76, 0.78, 4.18);
+        part(parts, 1, 0, 1.18, -side * 0.18, 1.56, 0.48, 2.46);
+        part(parts, 2, 0, 1.44, -side * 0.22, 1.49, 0.08, 2.18);
+        part(parts, 3, 0, 0.18, 0, 1.66, 0.34, 3.21);
+        for (let j = 0; j < 4; j++)
+          part(
+            lamps,
+            j,
+            j % 2 ? 0.58 : -0.58,
+            0.71,
+            side * (j < 2 ? 2.11 : -2.11),
+            0.41,
+            0.15,
+            0.085,
+          );
+      },
+    );
+    parts.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return {
+    update,
+    light(fade, power) {
+      lights.color.setScalar(0.45 + power * 1.7);
+      lights.opacity = mat.opacity = 1 - fade;
+    },
   };
 }
