@@ -1,7 +1,8 @@
+import { reflection } from "./reflections.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { foliage } from "./landscape.js";
+import { planting } from "./planting.js";
 import { floorEye } from "./location.js";
 
 const stops = {
@@ -10,10 +11,11 @@ const stops = {
   pool: { height: floorEye(31) - 1.6, view: [7.58, 1.45, -1.39, 0.82] },
 };
 
-function poolWater(sky) {
+export function poolWater(sky, edgeZ = 1.15) {
   return new T.ShaderMaterial({
     uniforms: {
       sky: { value: sky },
+      edgeZ: { value: edgeZ },
       time: { value: 0 },
       day: { value: 0 },
       night: { value: 0 },
@@ -27,7 +29,7 @@ function poolWater(sky) {
     fragmentShader: `
       varying vec3 point;
       uniform sampler2D sky;
-      uniform float time, day, night;
+      uniform float time, day, night, edgeZ;
       void main(){
         vec2 p=point.xz;
         vec2 slope=vec2(0.);
@@ -44,16 +46,16 @@ function poolWater(sky) {
         vec3 r=reflect(-eye,n);
         vec2 uv=vec2(atan(r.z,r.x)*.159155+.5,.5+asin(abs(r.y))*.31831);
         vec3 reflection=texture2D(sky,uv).rgb*(1.15+day-night);
-        float sparkle=pow(max(0.,dot(r,normalize(vec3(-.61,.24,.76)))),220.);
-        reflection+=vec3(2.9,1.95,1.17)*sparkle*(1.-night);
+        float sparkle=pow(max(0.,dot(r,normalize(vec3(-.61,.24,sign(edgeZ)*.76)))),220.);
+        reflection+=vec3(1.4,1.02,.62)*sparkle*(1.-night);
         float edge=pow(1.-max(dot(n,eye),0.),3.);
         vec2 grid=fract((p+slope*.6)*8.);
         float line=smoothstep(.94,1.,max(grid.x,grid.y));
         vec3 base=vec3(.014,.36,.42)*(.7+.06*waves+.16*line+.44*day-.31*night);
         base+=vec3(.12,.29,.27)*pow(max(0.,cos(waves*.68)),12.);
-        float lane=length(vec2(mod(p.x+1.5,3.)-1.5,p.y-1.15));
+        float lane=length(vec2(mod(p.x+1.5,3.)-1.5,p.y-edgeZ));
         base+=vec3(.17,.79,1.)*exp(-lane*1.6)*night;
-        gl_FragColor=vec4(mix(base,reflection,.09+.85*edge),1.);
+        gl_FragColor=vec4(mix(base,reflection,.09+.70*edge),1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -64,7 +66,7 @@ export function sharedFloor(id, textures, sky) {
     batches = new Map(),
     barriers = [],
     lights = [];
-  const plants = foliage(716);
+  const plants = planting(716);
   const surface = (name, color, roughness = 0.72) =>
     new T.MeshStandardMaterial({
       ...textures[name],
@@ -137,7 +139,8 @@ export function sharedFloor(id, textures, sky) {
       0.59,
       z,
     );
-    plants.shrub(x, 0.59, z, h, r * 1.65, 94);
+    if (h > 2) plants.tree(x, 0.59, z, h, r * 1.41);
+    else plants.shrub(x, 0.59, z, h, r * 1.65, 94);
     plants.shrub(x, 0.6, z, 0.8, r * 1.9, 86);
   }
   function couch(x, z) {
@@ -172,6 +175,7 @@ export function sharedFloor(id, textures, sky) {
   for (let i = -12; i <= 12; i++) box(slate, i, 0.002, 0, 0.006, 0.003, 19);
   for (let i = -9; i <= 9; i++) box(slate, 0, 0.002, i, 26, 0.003, 0.006);
   let water;
+  if (id !== "pool") reflection(group, "floor", 25.95, 18.96, 0, 0.005, 0);
   if (id === "lobby") {
     box(oak, 0, 2.85, -8.7, 26, 5.7, 0.32);
     box(slate, 0, 5.75, 0, 26, 0.2, 19);
@@ -245,6 +249,8 @@ export function sharedFloor(id, textures, sky) {
         box(slate, side * 5.45, 0.63, 0, 6.27, 0.02, 13.76);
         box(glow, side * 2.19, 0.145, 0, 0.02, 0.035, 13.8);
         barriers.push([side * 5.45, 0, 6.5, 14]);
+        for (const z of [-4.1, -1.7, 2.17, 5.65])
+          plants.tree(side * 3.24, 0.64, z, 2.31, 1.24);
         for (let j = -12; j <= 12; j++) {
           const z = j * 0.53;
           plants.shrub(
@@ -327,6 +333,7 @@ export function sharedFloor(id, textures, sky) {
         barriers.push([side * 12.09, 4, 1.02, 6.37]);
       }
       water = poolWater(sky);
+      water.uniforms.time = reflection(group, "water", 14, 6.5, 0, 0.134, 4.4);
       const surface = new T.Mesh(new T.PlaneGeometry(14, 6.5), water);
       surface.rotation.x = -Math.PI / 2;
       surface.position.set(0, 0.13, 4.4);
