@@ -1,3 +1,4 @@
+import { houseplants } from "./landscape.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -14,10 +15,19 @@ export function surfaces(home) {
   ao.flipY = false;
   ao.channel = 1;
   const lightMap = sample("interior-light.png");
-  lightMap.flipY=false;
-  lightMap.channel=1;
+  lightMap.flipY = false;
+  lightMap.channel = 1;
   const textures = {};
-  for (const name of ["oak", "cloth", "stone", "ground", "plaster", "asphalt", "concrete", "linen"]) {
+  for (const name of [
+    "oak",
+    "cloth",
+    "stone",
+    "ground",
+    "plaster",
+    "asphalt",
+    "concrete",
+    "linen",
+  ]) {
     textures[name] = {
       map: sample(name + "Diffuse.jpg", true),
       normalMap: sample(name + "nor_gl.jpg"),
@@ -28,19 +38,38 @@ export function surfaces(home) {
     if (!o.isMesh) return;
     const m = o.material,
       g = o.geometry;
-    const kind = ({wood:"oak", linen:"linen",fabric:"linen",rug:"cloth",plaster:"plaster",floor:"stone",stone:"stone",cream:"stone"})[m.name];
-    const scale = ({stone:.29,cloth:1.45,oak:.42,plaster:.38,linen:1.35})[kind] ?? 1;
+    const kind = {
+      wood: "oak",
+      linen: "linen",
+      fabric: "linen",
+      rug: "cloth",
+      plaster: "plaster",
+      floor: "stone",
+      stone: "stone",
+      cream: "stone",
+    }[m.name];
+    const scale =
+      { stone: 0.29, cloth: 1.45, oak: 0.42, plaster: 0.38, linen: 1.35 }[
+        kind
+      ] ?? 1;
     g.setAttribute("uv1", g.attributes.uv.clone());
     project(g, scale);
     Object.assign(m, textures[kind], {
-      aoMap: ao, lightMap, lightMapIntensity: 3.5,
+      aoMap: ao,
+      lightMap,
+      lightMapIntensity: 3.5,
       aoMapIntensity: 0.94,
       side: T.FrontSide,
     });
     m.normalScale.setScalar(kind === "cloth" ? 0.4 : 0.24);
-    if(kind) m.roughness=kind==="stone" ? .43 : kind==="plaster" ? .98 : .83;
-    else if(m.name==="gold" || m.name==="bronze") {m.metalness=.86;m.roughness=.27;}
-    if(kind==="linen") m.color.set(0xfff5e4).multiplyScalar(1.45);
+    if (kind)
+      m.roughness = kind === "stone" ? 0.43 : kind === "plaster" ? 0.98 : 0.83;
+    else if (m.name === "gold" || m.name === "bronze") {
+      m.metalness = 0.86;
+      m.roughness = 0.27;
+    }
+    if (kind === "linen") m.color.set(0xfff5e4).multiplyScalar(1.45);
+    if (kind === "plaster") m.color.multiplyScalar(1.64);
     if (kind === "oak") m.color.set(0xf3cda2);
     if (kind === "cloth") ivory(m);
   });
@@ -69,57 +98,88 @@ function project(g, scale) {
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
 }
 const vertexShader = `
+#include <common>
+#include <shadowmap_pars_vertex>
 varying vec3 P,N;
+#ifdef CITY
+attribute vec2 profile;
+varying vec2 building;
+#endif
 void main(){
- P=(modelMatrix*vec4(position,1.)).xyz;
+ vec4 worldPosition=modelMatrix*vec4(position,1.);
+ vec4 mvPosition=viewMatrix*worldPosition;
+ vec3 transformedNormal=normalMatrix*normal;
+ #include <shadowmap_vertex>
+ P=worldPosition.xyz;
  N=mat3(modelMatrix)*normal;
- gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+ #ifdef CITY
+ building=profile;
+ #endif
+ gl_Position=projectionMatrix*mvPosition;
 }`;
 const fragmentShader = `
+#include <common>
+#include <bsdfs>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
 varying vec3 P,N;
+#ifdef CITY
+varying vec2 building;
+uniform sampler2D bays;
+#else
+uniform samplerCube contextMap;
+uniform float captured;
+#endif
 uniform sampler2D rooms,bed,kitchen,sky,masonry;
 uniform float night,day,fade;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec3 n=normalize(N),look=normalize(P-cameraPosition),r=reflect(look,n);
- vec2 sphere=vec2(atan(r.z,r.x)*.159155+.5,asin(clamp(r.y,-1.,1.))*.31831+.5);
- vec3 reflection=texture2D(sky,sphere).rgb*(1.-.8*night);
+ float shadow=getShadowMask();
+ vec2 sphere=vec2(fract(atan(r.z,r.x)*.159155+.116),asin(clamp(r.y,-1.,1.))*.31831+.5);
+ vec3 reflection=texture2D(sky,sphere).rgb*(1.-.87*night);
  float u=abs(n.z)>.65?P.x:P.z;
  #ifdef CITY
- float level=(P.y+7.)/3.;
- float seed=floor(dot(P.xz,n.xz)*.66+.02);
- float kind=hash(vec2(seed,43.));
- float w=1.68+kind*1.55;
+ float seed=building.x;
+ float style=seed>.83?2.:seed>.55?3.:seed>.29?1.:0.;
+ float tall=step(97.,building.y);
+ if(tall>.5)style=fract(seed*7.)>.55?2.:3.;
  float along=dot(P.xz,vec2(-n.z,n.x));
- vec2 grid=vec2(along/w,level);
- vec2 f=fract(grid);
+ vec2 grid=vec2(along/(2.62+.95*fract(seed*29.)),(P.y+7.)/3.);
+ grid.x+=floor(seed*67.);
+ vec2 tile=vec2(mod(style,2.),floor(style*.5));
+ vec2 st=(tile*8.+clamp(mod(grid,8.),.04,7.96))/16.;
+ vec3 finish=textureGrad(bays,st,dFdx(grid)/16.,dFdy(grid)/16.).rgb;
  float q=hash(floor(grid)+seed);
- vec3 base=mix(vec3(.22,.20,.17),vec3(.63,.56,.45),hash(vec2(seed,2.)));
- if(kind>.73)base=vec3(.22,.29,.34);
- float daylight=.52+day*.56-night*.47;
  vec3 face=gl_FrontFacing?n:-n;
- float side=.52+.48*max(0.,dot(face,normalize(vec3(-.96+day*1.6,.38,.31))));
- vec3 weather=texture2D(masonry,vec2(along,P.y)*.093).rgb;
- vec3 plaster=base*side*daylight*(.67+weather*1.4)*(.56+.44*smoothstep(.0,.24,1.-f.y));
- float bay=hash(vec2(floor(grid.x),seed));
- float inset=kind>.73?.046:.14+.075*bay;
- float win=step(inset,f.x)*step(f.x,1.-inset)*step(kind>.73?.06:.27,f.y)*step(f.y,.9);
- if(bay<.19 && kind<.73) win=0.;
- vec3 lit=mix(vec3(1.,.5,.18),vec3(.88,.87,.76),bay*bay)*step(.76+.23*day,q)*(.39+night)*(.27+f.y*.6);
- vec3 glass=mix(reflection,vec3(.15,.28,.39),day*.75)*(.13+.20*q);
- glass+=lit+vec3(.009,.013,.018);
- if(abs(f.x-.5)<.016||abs(f.y-.731)<.016)glass*=.28;
- if(f.x<.17+q*.26)glass=mix(glass,base*daylight,.36);
- glass*=.52+.48*smoothstep(.09,.24,1.-f.y);
- vec3 col=mix(plaster,glass,win);
- if(abs(n.y)>.6)col=(vec3(.14,.13,.11)+texture2D(masonry,P.xz*.12).rgb*.68)*daylight;
- col*=mix(.38,1.,smoothstep(-7.,17.,P.y));
+ float direct=shadow*max(0.,dot(face,normalize(directionalLights[0].direction*mat3(viewMatrix))));
+ vec3 weather=texture2D(masonry,vec2(along,P.y)*.074).rgb;
+ vec3 tint=mix(vec3(.89,.84,.78),vec3(.66,.8,.84),fract(seed*11.));
+ vec3 skyLight=mix(vec3(.34,.38,.52),vec3(.58,.68,.8),day)*(1.-.91*night);
+ vec3 sunLight=mix(vec3(1.27,.68,.36),vec3(1.52,1.39,1.24),day)*(1.-.98*night);
+ vec3 col=finish*tint*(.74+weather*.91)*(skyLight+sunLight*direct);
+ if(tall>.5){
+   float stripe=step(.82,fract((along+seed*60.)/16.));
+   vec3 glazing=reflection*vec3(.27,.34,.41)*(.51+.49*clamp(look.y+.42,0.,1.));
+   col=mix(col,glazing,.17+.44*stripe);
+   col*=mix(vec3(.75,.91,.96),vec3(1.21,1.,.84),fract(seed*19.));
+ }
+ vec2 f=fract(grid);
+ float windowMask=(1.-smoothstep(.06,.21,finish.r))*step(.22,f.y)*step(f.y,.85)*step(.16,f.x)*step(f.x,.84);
+ col+=windowMask*(reflection*.105+step(.81+.18*day,q)*mix(vec3(.94,.49,.18),vec3(.86,.82,.71),q*q*q*q*q*q)*(.32+night*.88)*(.29+f.y*.53));
+ if(abs(n.y)>.6){
+   vec3 roof=texture2D(masonry,P.xz*.083).rgb;
+   col=(roof*.57+vec3(.036))*(skyLight+sunLight*direct);
+ }else{
+   col*=.69+.31*smoothstep(.0,.67,building.y-P.y);
+ }
+ col*=mix(.37,1.,smoothstep(-7.,13.,P.y));
  float distanceToEye=length(P-cameraPosition);
- float distant=smoothstep(170.,870.,distanceToEye);
- col=mix(col,base*side*daylight*.63,distant*.71);
- vec3 haze=mix(vec3(.39,.245,.215),vec3(.53,.66,.75),day);
- haze=mix(haze,vec3(.018,.028,.054),night);
- col=mix(col,haze,1.-exp(-max(0.,distanceToEye-55.)*.00148));
+ vec3 haze=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),day);
+ haze=mix(haze,vec3(.018,.026,.052),night);
+ float density=mix(.00104,.00078,day)*(1.-.34*night);
+ col=mix(col,haze,1.-exp(-max(0.,distanceToEye-85.)*density));
  #else
  vec2 grid=vec2(u/4.05,(P.y-.46)/3.6);
  float q=hash(floor(grid)+floor(dot(P,n))*7.);
@@ -132,23 +192,42 @@ void main(){
  inside=mix(inside,texture2D(kitchen,uv).rgb,step(.72,kind));
  float curtain=step(uv.x,.37*kind)*(.6+.18*cos(uv.x*115.));
  inside=mix(inside,vec3(.62,.42,.23),curtain);
- reflection=mix(reflection,vec3(.19,.32,.46)*(.42+max(0.,r.y)),day*.88);
- float bright=smoothstep(.32,.92,q)*(1.-day*.68);
- vec3 col=inside*(.035+bright*(1.06+.8*night-day)) + reflection*(.19+day*.48+.65*pow(1.-abs(dot(n,look)),3.));
- col*=.46+.54*smoothstep(.0,.16,fract(grid.y))*smoothstep(.12,.31,1.-fract(grid.y));
- col*=vec3(.79,.9,.97);
- if(fract(grid.x*3.)<.04||fract(grid.y)>.81)col=vec3(.027,.017,.012);
+ vec2 pane=fract(grid*vec2(3.,1.));
+ float ripple=.0025*sin(u*4.65+P.y*.27)+.005*(pane.x-.5);
+ vec3 ray=normalize(r+vec3(n.z*ripple,.006*(pane.y-.5),-n.x*ripple));
+ // Project onto a surrounding cylinder to shift the reflected horizon by storey.
+ float t=185./max(length(ray.xz),.1);
+ vec3 probeRay=P-vec3(0.,38.,0.)+ray*t;
+ reflection=mix(reflection,textureLod(contextMap,probeRay,1.25).rgb,captured);
+ float fresnel=.09+.73*pow(1.-abs(dot(n,look)),4.);
+ float bright=smoothstep(.28,.91,q)*(1.-day*.76);
+ float recess=smoothstep(.04,.24,1.-pane.y)*smoothstep(.0,.11,pane.y);
+ float transmittance=(1.-fresnel)*(.42+.58*recess);
+ vec3 col=inside*(.034+bright*(.96+.36*night-.68*day))*transmittance;
+ col+=reflection*vec3(.74,.92,1.)*(.19+fresnel+.14*day)*(.42+.58*recess);
+ col+=vec3(.025,.017,.011)*shadow*(1.-night);
+ col*=.78+.22*shadow;
+ if(P.y>=0. && (fract(grid.x*3.)<.04||fract(grid.y)>.81))col=vec3(.027,.017,.012);
+
  #endif
  #ifdef CITY
  gl_FragColor=vec4(col,fade);
  #else
- gl_FragColor=vec4(col,1.);
+ if(P.y<0.){
+    float opacity=.2+fresnel*.82+day*.12;
+    gl_FragColor=vec4(reflection*vec3(.69,.86,.95)+vec3(.012,.021,.023),opacity);
+ }else gl_FragColor=vec4(col,1.);
  #endif
  #include <colorspace_fragment>
 }`;
-export function finishTower(tower, blocks, sky,textures) {
+export function finishTower(tower, blocks, sky, textures, probe) {
   const uniforms = {
-    fade: { value: 1 }, masonry:{value:textures.concrete.map},
+    ...T.UniformsUtils.clone(T.UniformsLib.lights),
+    contextMap: { value: probe.texture },
+    captured: probe.captured,
+    bays: { value: sample("bays.jpg", true) },
+    fade: { value: 1 },
+    masonry: { value: textures.concrete.map },
     bed: { value: sample("r11.webp", true) },
     kitchen: { value: sample("r21.webp", true) },
     rooms: { value: sample("r01.webp", true) },
@@ -158,11 +237,21 @@ export function finishTower(tower, blocks, sky,textures) {
   };
   uniforms.sky.value.mapping = T.UVMapping;
   const facade = new T.ShaderMaterial({
+    lights: true,
     uniforms,
     vertexShader,
     fragmentShader,
   });
+  const lobbyGlass = new T.ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader,
+    lights: true,
+    transparent: true,
+    depthWrite: false,
+  });
   blocks.material = new T.ShaderMaterial({
+    lights: true,
     uniforms,
     vertexShader,
     fragmentShader,
@@ -177,27 +266,30 @@ export function finishTower(tower, blocks, sky,textures) {
     opacity: 0.22,
     depthWrite: false,
   });
-  rail.side=T.DoubleSide;
+  rail.side = T.DoubleSide;
   const metal = new T.MeshStandardMaterial({
     color: 0x936543,
     metalness: 0.65,
     roughness: 0.26,
   });
   const lamp = new T.MeshBasicMaterial({ color: 0xffcc82 });
-  tower.traverse(o=>{
-    if(!o.isMesh)return;
-    const m=o.material;
-    o.receiveShadow=true;
-    if(m.name==="concrete"||m.name==="stone"){
-      project(o.geometry,.31);
-      Object.assign(m,textures[m.name]);
-      m.normalScale.setScalar(.28);
-      m.color.set(m.name==="stone"?0xe9d9c6:0xffebce);
+  tower.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    o.receiveShadow = true;
+    if (m.name === "concrete" || m.name === "stone") {
+      project(o.geometry, 0.31);
+      Object.assign(m, textures[m.name]);
+      m.normalScale.setScalar(0.28);
+      m.color.set(m.name === "stone" ? 0xe9d9c6 : 0xffebce);
     }
-    if(m.name==="steel"||m.name==="bronze"){
-      m.metalness=.79;m.roughness=.29;
+    if (m.name === "steel" || m.name === "bronze") {
+      if (m.name === "bronze") m.color.set(0x916747);
+      m.metalness = 0.79;
+      m.roughness = 0.29;
     }
-    if(o.parent.name==="Podium" && m.name==="glass")o.material=facade;
+    if (o.parent.name === "Podium" && m.name === "glass")
+      o.material = lobbyGlass;
   });
   tower.children
     .filter((o) => o.name.startsWith("Level"))
@@ -206,7 +298,6 @@ export function finishTower(tower, blocks, sky,textures) {
         if (!o.isMesh) return;
         if (["lit", "glass", "dim", "cream"].includes(o.material.name))
           o.material = facade;
-
       });
       const glass = [],
         ribs = [],
@@ -228,16 +319,42 @@ export function finishTower(tower, blocks, sky,textures) {
             box(ribs, j * 0.42, 1.8, 10.26 * sign, 0.23, 3.6, 0.42);
         }
       }
-      // Tangent glass panels close the four rounded balcony returns.
-      for(const sx of [-1,1])for(const sz of [-1,1]){
-        for(let k=0;k<6;k++){
-          const a=(k+.5)*Math.PI/12;
-          const x=sx*(9.99+3.29*Math.sin(a)), z=sz*(6.5+3.32*Math.cos(a));
-          for(const [list,y,h,d] of [[glass,.95,.94,.026],[ribs,1.42,.064,.084],[ribs,.52,.08,.065]]){
-            list.push(new T.BoxGeometry(.87,h,d).rotateY(sx*sz*a).translate(x,y,z));
+      // Sweep one continuous section around each corner, tangent to both straight runs.
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          for (const [list, y, h, d] of [
+            [glass, 0.95, 0.94, 0.026],
+            [ribs, 1.455, 0.07, 0.09],
+            [ribs, 0.52, 0.08, 0.065],
+          ]) {
+            const bend = new T.BoxGeometry(1, h, d, 26);
+            const p = bend.attributes.position;
+            for (let j = 0; j < p.count; j++) {
+              const a = ((p.getX(j) + 0.5) * Math.PI) / 2;
+              const offset = p.getZ(j) * sx * sz;
+              p.setXYZ(
+                j,
+                sx * (10 + (3.29 + offset) * Math.sin(a)),
+                y + p.getY(j),
+                sz * (6.5 + (3.32 + offset) * Math.cos(a)),
+              );
+            }
+            bend.computeVertexNormals();
+            list.push(bend);
+          }
+          for (let k = 1; k < 4; k++) {
+            const a = (k * Math.PI) / 8;
+            box(
+              ribs,
+              sx * (10 + 3.29 * Math.sin(a)),
+              0.985,
+              sz * (6.5 + 3.32 * Math.cos(a)),
+              0.042,
+              0.9,
+              0.042,
+            );
           }
         }
-      }
       if (i === 30) {
         for (let j = -10; j <= 10; j++)
           box(lights, j, 3.59, 0, 0.09, 0.11, 19.4);
@@ -272,11 +389,11 @@ export function furnishings(suite, textures) {
     roughness: 0.28,
   });
   const fabric = new T.MeshStandardMaterial({
-    ...textures.cloth,
+    ...textures.linen,
     color: 0xffedcb,
     roughness: 0.88,
   });
-  ivory(fabric);
+  fabric.color.multiplyScalar(1.44);
   const glow = new T.MeshBasicMaterial({ color: 0xffeaba });
   function add(g, x, y, z, m) {
     const mesh = new T.Mesh(g, m);
@@ -293,13 +410,33 @@ export function furnishings(suite, textures) {
       m,
     );
   }
+  // Compress the edge seam and crown each fabric face.
+  function pillow(x, y, z, w, h, d, mat) {
+    const g = new T.BoxGeometry(w, h, d, 22, 18, 8);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = (2 * pos.getX(i)) / w,
+        v = (2 * pos.getY(i)) / h,
+        t = (2 * pos.getZ(i)) / d;
+      const loft = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42);
+      const pinch = 0.023 * Math.sin(u * 19 + v * 5) * Math.pow(Math.abs(v), 5);
+      pos.setXYZ(
+        i,
+        u * w * 0.5 * (1 - 0.056 * v * v - 0.08 * t * t),
+        v * h * 0.5 * (1 - 0.062 * u * u - 0.09 * t * t),
+        t * d * (0.12 + 0.53 * loft + pinch),
+      );
+    }
+    g.computeVertexNormals();
+    return add(g, x, y, z, mat);
+  }
   function cyl(x, y, z, r, h, m) {
-    return add(new T.CylinderGeometry(r, r, h, 32), x, y, z, m);
+    return add(new T.CylinderGeometry(r, r, h, 48), x, y, z, m);
   }
   for (let i = 0; i < 5; i++) {
     const x = -2.55 + i * 1.05;
     soft(x, 0.62, 0.98, 1.055, 0.25, 1.32, fabric);
-    const cushion = soft(
+    const cushion = pillow(
       x,
       1.02,
       0.79,
@@ -340,15 +477,15 @@ export function furnishings(suite, textures) {
     );
     soft(x, 1.14, z - 1.68, 3.78, 0.68, 0.31, walnut);
     for (const side of [-1, 1]) {
-      soft(
+      pillow(
         x + side * 0.75,
         0.99,
         z - 0.99,
         1.39,
-        0.38,
-        0.8,
+        0.74,
+        0.34,
         fabric,
-      ).rotation.x = -0.35;
+      ).rotation.x = -1.03;
       cyl(x + side * 2.2, 1.65, z - 1, 0.02, 1.44, brass);
       cyl(x + side * 2.2, 1.09, z - 1, 0.256, 0.09, brass);
     }
@@ -368,29 +505,52 @@ export function furnishings(suite, textures) {
   vase.scale.set(0.163, 0.18, 0.163);
   cyl(-0.18, 0.84, 2.83, 0.075, 0.105, accent);
   const bouquet = new T.Group();
+  const stems = [],
+    petals = [[], [], [], []];
+  const stemMaterial = new T.MeshStandardMaterial({ color: 0x45502b });
   for (let j = 0; j < 22; j++) {
     const a = j * 2.4,
       r = 0.29 * Math.sqrt(j / 22),
       end = new T.Vector3(Math.cos(a) * r, 0.43 - r * 0.6, Math.sin(a) * r);
     const stem = new T.Mesh(
       new T.CylinderGeometry(0.005, 0.006, end.length(), 6),
-      new T.MeshStandardMaterial({ color: 0x45502b }),
+      stemMaterial,
     );
     stem.position.copy(end).multiplyScalar(0.5);
     stem.quaternion.setFromUnitVectors(
       new T.Vector3(0, 1, 0),
       end.clone().normalize(),
     );
-    bouquet.add(stem);
-    const flower = new T.Mesh(
-      new T.DodecahedronGeometry(0.049, 1),
-      new T.MeshStandardMaterial({
-        color: [0xffe1a6, 0xc45124, 0x7a2717, 0x716725][j % 4],
-      }),
-    );
-    flower.position.copy(end);
-    bouquet.add(flower);
+    stem.updateMatrix();
+    stems.push(stem.geometry.applyMatrix4(stem.matrix));
+    const flower = new T.SphereGeometry(0.024, 9, 7);
+    petals[j % 4].push(flower.clone().translate(...end));
+    for (let k = 0; k < 7; k++) {
+      const angle = k * 2.4 + j;
+      const petal = new T.Object3D();
+      petal.scale.set(0.76, 0.44, 1.26);
+      petal.rotation.set(-0.55 - 0.28 * Math.cos(k), angle, 0, "YXZ");
+      petal.position
+        .copy(end)
+        .addScaledVector(
+          new T.Vector3(Math.sin(angle), 0.38, Math.cos(angle)),
+          0.028,
+        );
+      petal.updateMatrix();
+      petals[j % 4].push(flower.clone().applyMatrix4(petal.matrix));
+    }
   }
+  bouquet.add(new T.Mesh(mergeGeometries(stems), stemMaterial));
+  petals.forEach((parts, i) =>
+    bouquet.add(
+      new T.Mesh(
+        mergeGeometries(parts),
+        new T.MeshStandardMaterial({
+          color: [0xffe1a6, 0xc45124, 0x7a2717, 0x716725][i],
+        }),
+      ),
+    ),
+  );
   bouquet.position.set(-0.18, 0.86, 2.83);
   suite.add(bouquet);
   for (const x of [-0.67, -0.85]) {
@@ -437,18 +597,30 @@ export function furnishings(suite, textures) {
     [9, 6.95],
   ]) {
     cyl(x, 0.32, z, 0.36, 0.64, walnut);
-    for (let i = 0; i < 16; i++) {
-      const a = i * 2.4;
-      const leaf = add(
-        new T.SphereGeometry(1, 9, 7),
-        x + 0.21 * Math.sin(a),
-        1.01 + 0.25 * Math.sin(i * 7),
-        z + 0.21 * Math.cos(a),
-        new T.MeshStandardMaterial({ color: i % 2 ? 0x34522b : 0x526a2c }),
-      );
-      leaf.scale.set(0.15, 0.69, 0.037);
-      leaf.rotation.order = "YXZ";
-      leaf.rotation.set(0.3 + i * 0.049, a, 0);
-    }
   }
+  houseplants(suite);
+  // Inset hob, basin and tap on the island, place settings at the dining table.
+  const enamel = new T.MeshStandardMaterial({
+    color: 0x252326,
+    metalness: 0.41,
+    roughness: 0.18,
+  });
+  const china = new T.MeshStandardMaterial({
+    color: 0xfff3d9,
+    roughness: 0.21,
+  });
+  soft(1.36, 1.33, -4.92, 1.16, 0.035, 0.77, enamel);
+  soft(-1.24, 1.34, -4.93, 1.03, 0.048, 0.65, brass);
+  soft(-1.24, 1.37, -4.93, 0.94, 0.025, 0.56, enamel);
+  cyl(-1.24, 1.54, -5.32, 0.024, 0.43, brass);
+  soft(-1.24, 1.74, -5.18, 0.042, 0.043, 0.31, brass);
+  for (let j = -1; j <= 1; j++)
+    for (const side of [-1, 1]) {
+      const x = j * 1.28,
+        z = -2.13 + side * 0.31;
+      cyl(x, 0.857, z, 0.176, 0.027, china);
+      cyl(x, 0.877, z, 0.121, 0.018, china);
+      soft(x + 0.227, 0.85, z, 0.023, 0.014, 0.24, brass);
+      cyl(x - 0.24, 0.932, z - side * 0.14, 0.052, 0.17, brass);
+    }
 }
