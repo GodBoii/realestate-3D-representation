@@ -1,3 +1,4 @@
+import { windowLight } from "./window-light.js";
 import * as T from "three";
 import { entrance } from "./entrance.js";
 import { featured, fitOut, specials } from "./suites.js";
@@ -83,7 +84,11 @@ export function propertyTour(renderer, city, sky, textures) {
     if (!fit) return;
     const materials = new Set();
     fit.scene.traverse((o) => {
-      if (o.isReflector) o.dispose();
+      if (o.isReflector) {
+        o.geometry.dispose();
+        o.dispose();
+        return;
+      }
       o.geometry?.dispose();
       if (o.material) materials.add(o.material);
       o.shadow?.dispose();
@@ -97,9 +102,11 @@ export function propertyTour(renderer, city, sky, textures) {
     if (!fit) return;
     const { scene, lamps, outdoor } = fit;
     if (fit.water) {
+      fit.water.uniforms.time.refresh();
       fit.water.uniforms.day.value = d;
       fit.water.uniforms.night.value = n;
     }
+    lights.fill?.(d, n);
     scene.environmentIntensity = 0.56 + d * 0.46 - n * 0.44;
     lights.sky.color
       .set(0xffefda)
@@ -126,7 +133,13 @@ export function propertyTour(renderer, city, sky, textures) {
     fit.scene.environment = sky;
     const sun = new T.DirectionalLight(),
       ambient = new T.HemisphereLight(0xfff9ef, 0xe8cdbb);
-    lights = { sun, sky: ambient };
+    lights = {
+      sun,
+      sky: ambient,
+      fill: fit.outdoor
+        ? null
+        : windowLight(fit.shell, fit.width - 0.3, 3.14, -6.08),
+    };
     sun.castShadow = true;
     Object.assign(sun.shadow.camera, {
       left: -15,
