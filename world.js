@@ -1,5 +1,5 @@
 import { buildingDetails } from "./city-detail.js";
-import { landscape } from "./landscape.js";
+import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
 import { atmosphere } from "./atmosphere.js";
 import { water } from "./water.js";
@@ -11,17 +11,31 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 export async function build(root, onSelect, enter) {
-  const [{ scene: tower }, site, sky, { scene: furnished }] = await Promise.all(
-    [
-      new GLTFLoader().loadAsync("/aurelia.glb"),
-      fetch("/worli.json").then((r) => {
-        if (!r.ok) throw Error("Worli geometry unavailable: " + r.status);
-        return r.json();
-      }),
-      new T.TextureLoader().loadAsync("/sky.webp"),
-      new GLTFLoader().loadAsync("/home.glb"),
-    ],
-  );
+  const [
+    { scene: tower },
+    site,
+    sky,
+    { scene: furnished },
+    dusk,
+    daylight,
+    { scene: shrubs },
+    groves,
+  ] = await Promise.all([
+    new GLTFLoader().loadAsync("/aurelia.glb"),
+    fetch("/worli.json").then((r) => {
+      if (!r.ok) throw Error("Worli geometry unavailable: " + r.status);
+      return r.json();
+    }),
+    new T.TextureLoader().loadAsync("/sky.webp"),
+    new GLTFLoader().loadAsync("/home.glb"),
+    new T.TextureLoader().loadAsync("/sunset-sky.jpg"),
+    new T.TextureLoader().loadAsync("/day-sky.jpg"),
+    new GLTFLoader().loadAsync("/shrubs.glb"),
+    fetch("/groves.json").then((r) => {
+      if (!r.ok) throw Error("Tree placements unavailable: " + r.status);
+      return r.json();
+    }),
+  ]);
   const render = new T.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = render.domElement;
   root.replaceChildren(canvas);
@@ -33,7 +47,7 @@ export async function build(root, onSelect, enter) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.maxPolarAngle = Math.PI * 0.56;
-  const ambient = new T.HemisphereLight(0xfff5ec, 0xbac1ef, 1.6);
+  const ambient = new T.HemisphereLight(0xd7e6ff, 0xb49d84, 1.6);
   const sun = new T.DirectionalLight(0xffdda4, 2.5);
   sun.position.set(-70, 120, 60);
   const fill = new T.DirectionalLight(0xbfe0ff, 1.2);
@@ -45,23 +59,42 @@ export async function build(root, onSelect, enter) {
   sky.colorSpace = T.SRGBColorSpace;
   scene.environment = sky;
   scene.environmentIntensity = 0.6;
-  const dome = atmosphere(scene, sky);
+  for (const texture of [dusk, daylight]) {
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.wrapS = T.RepeatWrapping;
+  }
+  const dome = atmosphere(scene, dusk, daylight);
+  const target = new T.WebGLCubeRenderTarget(256, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  const probe = new T.CubeCamera(0.35, 7200, target);
+  probe.position.y = 38;
+  const captured = { value: 0 };
+  let reflectionTime = -1,
+    captureAfter = 0,
+    refreshProbe;
+
   tower.remove(tower.getObjectByName("Home"));
   const home = furnished.getObjectByName("Home");
   const textures = surfaces(home);
-  const facade = finishTower(tower, blocks, sky,textures);
-  landscape(tower, textures);
+  const facade = finishTower(tower, blocks, dusk, textures, {
+    texture: target.texture,
+    captured,
+  });
+  landscape(tower, textures, shrubs);
+  terraces(tower, textures);
   tower.traverse((o) => {
     if (o.isMesh && !o.material.transparent) o.castShadow = true;
   });
-  blocks.castShadow = true;
-  const ground = waterfront(base, site.land, textures, () => {
+  blocks.castShadow = blocks.receiveShadow = true;
+  const ground = waterfront(base, site.land, site.buildings, textures, () => {
     dirty = true;
     if (!active) tour.draw();
   });
   const terrain = ground.material;
-  const sea = water(base, sky);
-  const streetlight = streets(base, site.roads,textures);
+  const sea = water(base, dusk, daylight);
+  const roads = streets(base, site.roads, textures, groves);
   let power = 1;
   scene.add(tower, blocks, base, sun, fill, ambient, home);
   const tour = interior(render, home, sky, scene, textures);
@@ -79,23 +112,24 @@ export async function build(root, onSelect, enter) {
     far: 280,
   });
   function shadowArea(inside) {
-    const radius = inside ? 17 : 145;
+    const radius = inside ? 17 : 194;
     Object.assign(sun.shadow.camera, {
       left: -radius,
       right: radius,
       top: radius,
       bottom: -radius,
-      far: inside ? 280 : 430,
+      far: inside ? 280 : 620,
     });
     sun.shadow.camera.updateProjectionMatrix();
     render.shadowMap.needsUpdate = true;
   }
-  sun.shadow.radius=2.4; sun.shadow.normalBias = 0.045;
+  sun.shadow.radius = 2.4;
+  sun.shadow.normalBias = 0.045;
   sun.shadow.bias = -0.0001;
   home.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
-  const fog = new T.Fog(0x766d78, 550, 4700);
+  const fog = new T.FogExp2(0x766d78, 0.00104);
   const floors = tower.children
     .filter((o) => o.name.startsWith("Level"))
     .sort((a, b) => a.position.y - b.position.y);
@@ -141,7 +175,7 @@ export async function build(root, onSelect, enter) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () => new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
-    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-182, 38, 106);
+    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-87, 34, 191);
     const distance = plan
       ? Math.max(45, (small() ? 46 : 68) / camera.aspect)
       : Math.max(small() ? 318 : 248, 56 / camera.aspect);
@@ -178,7 +212,31 @@ export async function build(root, onSelect, enter) {
     }
   }).observe(root);
   let dolly;
+  function captureSurroundings(now) {
+    if (plan || home.visible || now < captureAfter || reflectionTime === power)
+      return;
+    // Capture the neighbourhood without self-reflections or the selection outline.
+    const visible = marker.visible;
+    tower.visible = marker.visible = false;
+    try {
+      probe.update(render, scene);
+      captured.value = 1;
+      reflectionTime = power;
+    } finally {
+      tower.visible = true;
+      marker.visible = visible;
+      render.shadowMap.needsUpdate = true;
+    }
+    dirty = true;
+  }
   function light(v) {
+    captureAfter = performance.now() + 280;
+    clearTimeout(refreshProbe);
+    refreshProbe = setTimeout(() => {
+      if (!tower.visible || home.visible) return;
+      captureSurroundings(performance.now() + 1);
+      if (!active) tour.draw();
+    }, 320);
     const night = Math.max(0, (v - 60) / 40),
       day = Math.max(0, 1 - v / 60);
     dome.day.value = day;
@@ -187,22 +245,28 @@ export async function build(root, onSelect, enter) {
 
     sea.light.value = 1 + day - night * 0.82;
     power = 1.35 + night - day * 1.32;
-    streetlight(0, power);
+    roads.light(0, power);
     facade(day, night);
 
-    sun.intensity = 2.25 + day * 1.6 - night * 2;
-    ambient.intensity = 1.05 + day * 0.58 - night * 0.72;
-    fill.intensity = .54 - night * .36;
-    sun.color.set(0xffc485).lerp(new T.Color(0xfff4dc),day);
-    home.traverse(o=>{if(o.isMesh)o.material.lightMapIntensity=3.8+night*2-day*2.6;});
-    sun.position.set(-146+day*195,60+day*84,38+day*27);
+    sun.intensity = 2.64 + day * 1.6 - night * 2.56;
+    ambient.intensity = 0.78 + day * 0.64 - night * 0.57;
+    fill.intensity = 0.54 - night * 0.36;
+    sun.color.set(0xffc485).lerp(new T.Color(0xfff4dc), day);
+    home.traverse((o) => {
+      if (o.isMesh && o.material.lightMap)
+        o.material.lightMapIntensity = 3.8 + night * 2 - day * 2.6;
+    });
+    sun.position.set(-270 + day * 394, 44 + day * 184, 30 + day * 142);
+    if (plan) sun.position.set(-52 + day * 85, 78 + day * 46, 64);
+    sun.shadow.radius = plan ? 2.2 : 1.65;
     for (const mat of glow)
       mat.emissive
         .copy(mat.color)
         .multiplyScalar(0.73 + night * 1.4 - day * 0.69);
+    fog.density = 0.0011 - 0.00018 * day;
     fog.color
-      .set(0x684c51)
-      .lerp(new T.Color(0x91c7e4), day)
+      .set(0x705954)
+      .lerp(new T.Color(0xaec1d1), day)
       .lerp(new T.Color(0x101b37), night);
     root.style.background = plan
       ? "radial-gradient(ellipse at 60% 42%, #494948, #141b26 63%, #090f19)"
@@ -224,10 +288,7 @@ export async function build(root, onSelect, enter) {
   function select(n, focusLevel = true) {
     if (focusLevel && active && !plan && !tween) {
       const dest = new T.Vector3(0, (n - 1) * 3.6 + 1.8, 0);
-      const offset = camera.position
-        .clone()
-        .sub(controls.target)
-        .setLength(83);
+      const offset = camera.position.clone().sub(controls.target).setLength(83);
       dolly = {
         time: performance.now(),
         dest,
@@ -249,14 +310,33 @@ export async function build(root, onSelect, enter) {
         v.z > 1 || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.9 || !!tween;
     }
   }
-  const ease = (t) => t*t*t*(10+t*(6*t-15));
+  const ease = (t) => t * t * t * (10 + t * (6 * t - 15));
   function animate(now) {
     if (!active) return;
     frame = requestAnimationFrame(animate);
     if (dolly && !tween) {
-      const t = reduce.matches ? 1 : Math.min(1, (now - dolly.time) / 850);
+      const t = reduce.matches
+        ? 1
+        : Math.min(1, (now - dolly.time) / (dolly.duration ?? 850));
       controls.target.lerpVectors(dolly.from, dolly.dest, ease(t));
-      camera.position.lerpVectors(dolly.origin, dolly.end, ease(t));
+      const start = dolly.origin.clone().sub(dolly.from);
+      const end = dolly.end.clone().sub(dolly.dest);
+      const a = Math.atan2(start.x, start.z),
+        delta = Math.atan2(end.x, end.z) - a;
+      const u = ease(t),
+        angle = a + Math.atan2(Math.sin(delta), Math.cos(delta)) * u;
+      const radius = T.MathUtils.lerp(
+        Math.hypot(start.x, start.z),
+        Math.hypot(end.x, end.z),
+        u,
+      );
+      camera.position
+        .set(
+          radius * Math.sin(angle),
+          T.MathUtils.lerp(start.y, end.y, u),
+          radius * Math.cos(angle),
+        )
+        .add(controls.target);
       dirty = true;
       if (t === 1) dolly = null;
     }
@@ -286,7 +366,7 @@ export async function build(root, onSelect, enter) {
         blocks.material.uniforms.fade.value = 1 - fade;
         terrain.transparent = true;
         terrain.opacity = 1 - fade;
-        streetlight(fade, power);
+        roads.light(fade, power);
         sea.alpha.value = 1 - fade;
       }
       marker.visible = lift < 0.01 && !plan;
@@ -312,10 +392,21 @@ export async function build(root, onSelect, enter) {
       if (!tween) render.shadowMap.needsUpdate = true;
       dirty = true;
     }
-    if (!plan && !reduce.matches && now - sea.phase.value * 1000 > 65) {
+    if (!plan && !reduce.matches && now - sea.phase.value * 1000 > 30) {
       sea.phase.value = now / 1000;
+      roads.update(sea.phase.value);
       dirty = true;
     }
+    // Keep the orbit above the street when zooming out from a low floor.
+    controls.maxPolarAngle = plan
+      ? Math.PI * 0.48
+      : Math.acos(
+          -Math.min(
+            0.74,
+            (controls.target.y + 5.35) / Math.max(1, controls.getDistance()),
+          ),
+        );
+    captureSurroundings(now);
     if (controls.update() || dirty) {
       render.render(scene, camera);
       layout();
@@ -342,7 +433,7 @@ export async function build(root, onSelect, enter) {
     dome.opacity.value = 1;
     blocks.material.uniforms.fade.value = 1;
     terrain.opacity = 1;
-    streetlight(0, power);
+    roads.light(0, power);
     sea.alpha.value = 1;
     scene.fog = fog;
     pins = plan
@@ -365,7 +456,7 @@ export async function build(root, onSelect, enter) {
       setCamera();
     }
     if (!wasPlan && !plan) {
-      camera.position.set(-212, 88, 178);
+      camera.position.set(-162, 93, 217);
       controls.target.copy(focus());
     }
     controls.enabled = false;
@@ -407,8 +498,9 @@ export async function build(root, onSelect, enter) {
   };
   function balconyWater(now) {
     if (reduce.matches) return;
-    if (now - sea.phase.value * 1000 > 75) {
+    if (now - sea.phase.value * 1000 > 35) {
       sea.phase.value = now / 1000;
+      roads.update(sea.phase.value);
       tour.draw();
     }
     frame = requestAnimationFrame(balconyWater);
@@ -434,7 +526,7 @@ export async function build(root, onSelect, enter) {
         scene.fog = fog;
         sea.alpha.value = 1;
         terrain.opacity = 1;
-        streetlight(0, power);
+        roads.light(0, power);
       }
       tour.start(index, pano, floor);
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
@@ -446,7 +538,16 @@ export async function build(root, onSelect, enter) {
     },
     control(go) {
       dolly = null;
-      if (go === "reset") setCamera();
+      if (go === "street" && !plan && !tween) {
+        dolly = {
+          time: performance.now(),
+          duration: 1650,
+          dest: new T.Vector3(0, 5.4, 0),
+          from: controls.target.clone(),
+          origin: camera.position.clone(),
+          end: new T.Vector3(-46, -5.32, 28),
+        };
+      } else if (go === "reset") setCamera();
       else
         camera.position
           .sub(controls.target)
