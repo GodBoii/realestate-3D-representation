@@ -7,7 +7,7 @@ import { floorEye } from "./location.js";
 const stops = {
   lobby: { height: -6.66, view: [0, 1.6, 7.55, Math.PI] },
   garden: { height: floorEye(15) - 1.6, view: [-1.2, 1.53, -5.9, -0.24] },
-  pool: { height: floorEye(31) - 1.6, view: [8.05, 1.58, -1.95, 0.97] },
+  pool: { height: floorEye(31) - 1.6, view: [7.58, 1.45, -1.39, 0.82] },
 };
 
 function poolWater(sky) {
@@ -36,20 +36,24 @@ function poolWater(sky) {
           float k=float(i);
           vec2 dir=vec2(cos(k*2.4),sin(k*2.4));
           float a=dot(p,dir)*(5.+k*k)+time*(.9+k*.31)+sin(p.x*2.+k+time);
-          slope+=dir*cos(a)*.017;
+          slope+=dir*cos(a)*.012;
           waves+=sin(a);
         }
         vec3 eye=normalize(cameraPosition-point);
         vec3 n=normalize(vec3(slope.x,1.,slope.y));
         vec3 r=reflect(-eye,n);
         vec2 uv=vec2(atan(r.z,r.x)*.159155+.5,.5+asin(abs(r.y))*.31831);
-        vec3 reflection=texture2D(sky,uv).rgb*(1.1+day-night);
+        vec3 reflection=texture2D(sky,uv).rgb*(1.15+day-night);
+        float sparkle=pow(max(0.,dot(r,normalize(vec3(-.61,.24,.76)))),220.);
+        reflection+=vec3(2.9,1.95,1.17)*sparkle*(1.-night);
         float edge=pow(1.-max(dot(n,eye),0.),3.);
         vec2 grid=fract((p+slope*.6)*8.);
         float line=smoothstep(.94,1.,max(grid.x,grid.y));
         vec3 base=vec3(.014,.36,.42)*(.7+.06*waves+.16*line+.44*day-.31*night);
         base+=vec3(.12,.29,.27)*pow(max(0.,cos(waves*.68)),12.);
-        gl_FragColor=vec4(mix(base,reflection,.1+.83*edge),1.);
+        float lane=length(vec2(mod(p.x+1.5,3.)-1.5,p.y-1.15));
+        base+=vec3(.17,.79,1.)*exp(-lane*1.6)*night;
+        gl_FragColor=vec4(mix(base,reflection,.09+.85*edge),1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -284,6 +288,44 @@ export function sharedFloor(id, textures, sky) {
       for (let i = -10; i <= 10; i++)
         box(oak, 0, 0.024, i * 0.68, 3.62, 0.045, 0.66, 0.012);
     } else {
+      // Flush timber pool surround, curved grab rails and a recessed light line.
+      for (let i = 0; i < 61; i++) {
+        box(oak, 0, 0.023, 1.54 - i * 0.18, 25.6, 0.041, 0.173);
+      }
+      for (const x of [4.46, 5.04]) {
+        const rail = new T.CatmullRomCurve3([
+          new T.Vector3(x, 0.055, 0.48),
+          new T.Vector3(x, 0.82, 0.52),
+          new T.Vector3(x, 0.92, 0.84),
+          new T.Vector3(x, 0.82, 1.39),
+          new T.Vector3(x, 0.08, 1.48),
+        ]);
+        add(brass, new T.TubeGeometry(rail, 36, 0.034, 12), 0, 0, 0);
+        add(
+          brass,
+          new T.CylinderGeometry(0.087, 0.087, 0.044, 24),
+          x,
+          0.069,
+          0.48,
+        );
+      }
+      barriers.push([4.75, 0.79, 0.71, 0.79]);
+      box(glow, 0, 0.087, 0.964, 13.92, 0.023, 0.014);
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 6; j++) {
+          const z = 1.7 + j * 0.94;
+          plants.shrub(
+            side * 12.09,
+            0.43,
+            z,
+            1.35 + 0.44 * Math.sin(j),
+            0.78,
+            58,
+          );
+        }
+        box(stone, side * 12.09, 0.229, 4, 1.02, 0.46, 6.37, 0.08);
+        barriers.push([side * 12.09, 4, 1.02, 6.37]);
+      }
       water = poolWater(sky);
       const surface = new T.Mesh(new T.PlaneGeometry(14, 6.5), water);
       surface.rotation.x = -Math.PI / 2;
