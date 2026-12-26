@@ -39,7 +39,16 @@ try {
   assert.equal(await page.locator("#clock").innerText(), "10:00 PM");
   await click("sunset");
   await click("film");
+  const film = page.locator("#media video");
+  await film.waitFor();
+  assert.ok(await film.evaluate((v) => v.paused));
   await click("toggle");
+  await page.waitForFunction(
+    () => document.querySelector("#media video")?.currentTime > 0.18,
+  );
+  await click("toggle");
+  assert.ok(await film.evaluate((v) => v.paused));
+  assert.equal(await film.evaluate((v) => v.videoWidth), 1920);
   await click("next");
   await click("prev");
   await click("amenities");
@@ -47,6 +56,9 @@ try {
   assert.equal(await page.locator("main h1").innerText(), "Fitness studio");
   await click("tower");
   await page.locator("#model canvas").waitFor({ state: "visible" });
+  await click("street");
+  await snap("street");
+  await click("reset");
   await click("higher");
   await page.selectOption("#level", "12");
   assert.equal(await page.locator("#unit").innerText(), "1201");
