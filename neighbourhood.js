@@ -17,8 +17,10 @@ function footprint([outer, ...holes]) {
   return shape;
 }
 export function surroundings(features) {
-  const vertices = [];
+  const vertices = [],
+    profile = [];
   for (const [bottom, height, rings] of features) {
+    const start = vertices.length / 3;
     const [outer, ...holes] = rings.map(ring);
     const triangles = T.ShapeUtils.triangulateShape(outer, holes);
     const top = [outer, ...holes]
@@ -37,14 +39,22 @@ export function surroundings(features) {
         vertices.push(...a, ...b, ...c, ...c, ...b, ...d);
       }
     }
+    const [x, z] = rings[0][0];
+    const seed = T.MathUtils.euclideanModulo(
+      Math.sin(x * 1.38 + z * 3.27) * 43758.54,
+      1,
+    );
+    for (let j = start; j < vertices.length / 3; j++)
+      profile.push(seed, height - podium);
   }
   const geo = new T.BufferGeometry();
+  geo.setAttribute("profile", new T.Float32BufferAttribute(profile, 2));
   geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   geo.computeVertexNormals();
   return new T.Mesh(geo);
 }
 
-export function waterfront(base, land, textures, refresh) {
+export function waterfront(base, land, buildings, textures, refresh) {
   const [east, south] = localPoint(spanCenter);
   const span = bandraSpan();
   span.rotation.set(-Math.PI / 2, 0, spanRotation, "XYZ");
@@ -78,6 +88,29 @@ export function waterfront(base, land, textures, refresh) {
   const photo = new T.CanvasTexture(sheet);
   photo.colorSpace = T.SRGBColorSpace;
   photo.anisotropy = 4;
+  // Ground contact extends beyond the directional shadow camera.
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = 2048;
+  const brush = mask.getContext("2d");
+  brush.translate(1024, 1024);
+  brush.fillStyle = "white";
+  brush.fillRect(-1024, -1024, 2048, 2048);
+  const footprints = new Path2D();
+  footprints.roundRect(-44, -33, 88, 66, 8);
+  for (const [bottom, , [ring]] of buildings) {
+    if (bottom > 1 || Math.hypot(...ring[0]) > 810) continue;
+    footprints.moveTo(2 * ring[0][0], 2 * ring[0][1]);
+    for (const [x, z] of ring) footprints.lineTo(2 * x, 2 * z);
+    footprints.closePath();
+  }
+  brush.fillStyle = "#222";
+  brush.shadowBlur = 16;
+  brush.shadowColor = "#000c";
+  brush.fill(footprints);
+  brush.shadowBlur = 5;
+  brush.fill(footprints);
+  const contact = new T.CanvasTexture(mask);
+  contact.flipY = false;
   const material = new T.MeshStandardMaterial({
     color: 0xffffff,
     ...textures.ground,
@@ -85,6 +118,7 @@ export function waterfront(base, land, textures, refresh) {
     transparent: true,
   });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.contactMask = { value: contact };
     shader.uniforms.aerial = { value: photo };
     shader.vertexShader =
       "attribute vec2 photoUV;varying vec2 groundUV;\n" +
@@ -93,14 +127,16 @@ export function waterfront(base, land, textures, refresh) {
         "#include <begin_vertex>\ngroundUV=photoUV;",
       );
     shader.fragmentShader =
-      "uniform sampler2D aerial;varying vec2 groundUV;\n" +
+      "uniform sampler2D aerial,contactMask;varying vec2 groundUV;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
   vec4 pic=texture2D(aerial,groundUV);
   vec2 border=min(groundUV,1.-groundUV);
   float coverage=smoothstep(0.,.09,min(border.x,border.y))*pic.a;
-  diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.14,.155,.12),pic.rgb*.88,coverage);`,
+  diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.14,.155,.12),pic.rgb*(.61+.57*diffuseColor.rgb),coverage);
+  vec2 maskUV=vMapUv*(85./1024.)+.5;
+  diffuseColor.rgb*=mix(1.,texture2D(contactMask,maskUV).r,1.-smoothstep(.4,.5,max(abs(maskUV.x-.5),abs(maskUV.y-.5))));`,
       );
   };
   const surface = new T.Mesh(geometry, material);
