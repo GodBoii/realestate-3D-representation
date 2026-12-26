@@ -10,6 +10,18 @@ Use Node.js 24 with npm. From the project root run `npm ci`, then `npm run dev -
 
 ## Explore
 
+Open **Buildings** and select a name to orbit its exterior. The footprints link below each new property opens its featured 3D space. From the exterior, choose a level and select **Walk in 3D** or **Floor plan**. The furnished cutaway and the walkthrough share geometry. Drag to rotate the plan, then select a room label to enter it. Drag to look, hold W/S to move and A/D to turn, or hold the on-screen arrows. The room selector follows a collision-checked route, and manual movement interrupts it. Reduced motion switches viewpoints immediately.
+
+| Property | Typical floor | Special levels |
+| --- | --- | --- |
+| Pearl Hotel | Ocean salon, king suite, bath and breakfast room | Reception on 1, pool deck on 21 |
+| Saffron House | Guest salon, king suite, bath and breakfast room | Courtyard restaurant on 1, sunset bar on 7 |
+| Canopy | Living room, kitchen, bedroom and terrace | Lobby on 1, roof garden on 18 |
+| Meridian | Boardroom, lounge, studio and coffee bar | Lobby on 1, directors’ club on 36 |
+| Haven Suites | Tatami suite, soaking room and tea table | Tea house on 1, skybridge on 18, spa on 19 |
+
+Regular levels reuse a layout with the city camera at the selected elevation. Use the level menu for vertical travel. The new properties use live Three.js geometry with material textures. Run `node tools/test-interiors.mjs` to check room routes for the 16 layouts.
+
 - Hover over the tower in Overview or press Explore tower. Select a storey by clicking the model or using the level controls. Drag to orbit and scroll or pinch to zoom. The footprints control moves to the west entrance at a standing height of 1.6 m above the paving. Use Reset view to return to the aerial framing. Level 15 is the sky garden. Each of the other 29 levels uses the same illustrative 3 BHK layout.
 - View from this floor opens a balcony camera on the selected level. Pick any of the 30 levels to compare views while holding the bearing, pitch and zoom. Level 15 is a garden viewpoint and leaves the last residential selection intact. Choose Worli coast, Sea Link, Arabian Sea, City skyline or South Mumbai to move to the corresponding facade. Drag to turn, use the wheel or zoom buttons to change field of view, and reset to return to the coast.
 - The height is eye level above the model street plane. It includes the 7 m podium, 3.6 m per preceding storey, 0.48 m slab and a 1.6 m standing eye height. The compass reads clockwise from geographic north. The Sea Link preset uses a narrower field of view aimed at the center of the Bandra pylon from the north balcony. Closer structures may block distant landmarks.
