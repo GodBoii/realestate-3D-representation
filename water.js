@@ -1,9 +1,10 @@
 import * as T from "three";
-export function water(base, sky) {
+export function water(base, sky, daylight) {
   const env = sky.clone();
   env.mapping = T.UVMapping;
   const uniforms = {
     sky: { value: env },
+    daylight: { value: daylight },
     phase: { value: 0 },
     alpha: { value: 1 },
     light: { value: 1 },
@@ -20,7 +21,7 @@ export function water(base, sky) {
  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`,
       fragmentShader: `
- uniform sampler2D sky;
+ uniform sampler2D sky,daylight;
  uniform float phase,alpha,light;
  varying vec3 world;
  float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -37,16 +38,20 @@ export function water(base, sky) {
  float band=noise(p*.008);
  vec3 normal=normalize(vec3(wave*.17+swell*.12,1.,wave*.23+detail*.14));
  vec3 r=reflect(normalize(world-cameraPosition),normal);
- vec2 uv=vec2(atan(r.z,r.x)*.15915+.52,.53+abs(r.y)*.24);
- vec3 col=texture2D(sky,vec2(uv.x,max(.65,uv.y))).rgb;
- float glint=pow(max(0.,dot(r,normalize(vec3(-1.,.078,-.15)))),420.);
+ vec2 uv=vec2(fract(atan(r.z,r.x)*.15915+.116),.5+asin(abs(r.y))*.31831);
+ vec3 col=texture2D(sky,uv).rgb*vec3(1.,.69,.55);
+ float glint=pow(max(0.,dot(r,normalize(vec3(-1.,.108,.11)))),420.);
  float ripple=clamp(.42+wave*.55+detail*.34+swell*.6,0.,1.);
  float grazing=pow(1.-abs(normalize(world-cameraPosition).y),4.);
  vec3 dusk=mix(vec3(.014,.047,.054),vec3(.16,.152,.147),ripple);
- col=mix(dusk,col*.48+vec3(.14,.078,.05),grazing*.7)+vec3(1.,.43,.13)*glint*2.;
+ col=mix(dusk,col*.81+vec3(.05,.038,.03),grazing*.86)+vec3(1.,.43,.13)*glint*2.;
  vec3 daySea=mix(vec3(.006,.041,.048),vec3(.04,.145,.15),band*.4+ripple*.6);
- col=mix(col,daySea+grazing*vec3(.066,.097,.14)*ripple+vec3(.25)*glint,max(0.,light-1.));
- gl_FragColor=vec4(col*light,alpha*(1.-smoothstep(3200.,5250.,length(world-cameraPosition))));
+ col=mix(col,daySea+grazing*texture2D(daylight,vec2(fract(uv.x+.332),uv.y)).rgb*.68+vec3(.25)*glint,max(0.,light-1.));
+ float air=1.-exp(-length(world-cameraPosition)*.00057);
+ vec3 haze=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),max(0.,light-1.));
+ col=mix(col*min(1.42,light),haze,air);
+ col=mix(vec3(.008,.016,.033)+vec3(.017,.026,.04)*ripple,col,smoothstep(.18,1.,light));
+ gl_FragColor=vec4(col,alpha*(1.-smoothstep(3200.,5250.,length(world-cameraPosition))));
  #include <colorspace_fragment>
  }`,
     }),
