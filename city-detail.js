@@ -1,19 +1,36 @@
 import * as T from "three";
+import driveway from "./driveway.json";
 
 // Secondary geometry follows the measured edge direction of each nearby footprint.
-export function buildingDetails(features) {
+export function buildingDetails(features, { mapDriveway = true } = {}) {
   const parts = [];
   function add(x, y, z, w, h, d, angle, color) {
     parts.push([x, y - 7, z, w, h, d, angle, color]);
   }
-  // The proposed entrance connects the east podium face to the local access road.
+  // The map draws its own streets and needs the same local connection.
+  if (mapDriveway) {
+    const [width, , path] = driveway;
+    for (let i = 1; i < path.length; i++) {
+      const [x, z] = path[i - 1],
+        [u, v] = path[i];
+      add(
+        (x + u) / 2,
+        0.096,
+        (z + v) / 2,
+        width,
+        0.14,
+        Math.hypot(u - x, v - z) + 1.25,
+        Math.atan2(u - x, v - z),
+        0x504f50,
+      );
+    }
+  }
+  // The driveway follows the street network around the podium columns.
   add(0, 0.01, 0, 50, 0.12, 39, 0, 0xa59c89);
-  add(29, 0.03, 2, 9, 0.13, 34, 0, 0x646365);
-  add(33, 0.05, 18, 13, 0.13, 5, -0.58, 0x646365);
-  add(24, 2, 0, 5, 3.9, 10, 0, 0x30424b);
-  add(26, 4.2, 0, 10, 0.4, 12, 0, 0xa98964);
+  add(23.4, 0.11, 0, 4.9, 0.16, 12, 0, 0xbeb5a6);
+  add(26.2, 4.2, 0, 10.6, 0.4, 12, 0, 0xa98964);
   for (const sign of [-1, 1]) {
-    add(30, 2, sign * 5, 0.36, 4, 0.36, 0, 0x75563d);
+    add(31.2, 2, sign * 5, 0.36, 4, 0.36, 0, 0x75563d);
     add(-23, 0.28, sign * 10, 1.6, 0.55, 14, 0, 0x485a31);
     for (let i = -5; i <= 5; i++) {
       add(i * 4, 0.38, sign * 18, 0.18, 0.76, 0.18, 0, 0x515252);
