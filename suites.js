@@ -1,3 +1,4 @@
+import { floorFinish, contactLayer } from "./finishes.js";
 import { reflection } from "./reflections.js";
 import { poolWater } from "./shared-floor.js";
 import * as T from "three";
@@ -92,17 +93,11 @@ export function fitOut(b, level, textures, sky) {
       );
     }
   }
+  const planks = id === "haven" || id === "canopy";
+  const surface = floorFinish(planks ? wood : stone, planks);
   function slab(x, z, w, d, roof = true) {
     box(dark, x, -0.16, z, w, 0.29, d);
-    box(
-      id === "haven" || id === "canopy" ? wood : stone,
-      x,
-      -0.04,
-      z,
-      w,
-      0.08,
-      d,
-    );
+    box(surface, x, -0.04, z, w, 0.08, d);
     if (roof) {
       box(wall, x, 3.38, z, w, 0.16, d, 0, 0, true);
       for (const k of [-1, 1])
@@ -360,6 +355,7 @@ export function fitOut(b, level, textures, sky) {
     room("Breakfast room", -k * 2.63, 4.3, -k * 5.66, 2.81);
   }
   kit.finish();
+  contactLayer(scene, barriers, width, bridge);
   const clear = (x, z, padding = 0.19) =>
     Math.abs(x) < X - 0.23 &&
     Math.abs(z) < Z - 0.23 &&
