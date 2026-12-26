@@ -40,7 +40,7 @@ export async function build(root, onSelect, enter) {
   const canvas = render.domElement;
   root.replaceChildren(canvas);
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(36, 1, 0.24, 7200);
+    camera = new T.PerspectiveCamera(36, 1, 1.4, 7200);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
@@ -54,7 +54,7 @@ export async function build(root, onSelect, enter) {
   fill.position.set(60, 35, -30);
   const blocks = surroundings(site.buildings);
   const base = new T.Group();
-  base.add(buildingDetails(site.buildings));
+  base.add(buildingDetails(site.buildings, { mapDriveway: false }));
   sky.mapping = T.EquirectangularReflectionMapping;
   sky.colorSpace = T.SRGBColorSpace;
   scene.environment = sky;
@@ -94,7 +94,7 @@ export async function build(root, onSelect, enter) {
   });
   const terrain = ground.material;
   const sea = water(base, dusk, daylight);
-  const roads = streets(base, site.roads, textures, groves);
+  const roads = streets(base, site.roads, textures, groves, site.curbs);
   let power = 1;
   scene.add(tower, blocks, base, sun, fill, ambient, home);
   const tour = interior(render, home, sky, scene, textures);
