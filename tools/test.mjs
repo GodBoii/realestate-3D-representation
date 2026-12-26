@@ -65,12 +65,21 @@ try {
     ["aurelia", 30],
   ]) {
     await click("buildings");
-    assert.equal(await page.locator(".directory img").count(), 6);
-    await click("space-" + id);
-    const image = page.locator(".location-shot img");
-    assert.equal(await image.getAttribute("src"), "/spaces/" + id + ".webp");
-    await image.evaluate((img) => img.decode());
-    await click("visit-" + id);
+    assert.equal(await page.locator(".directory > div").count(), 6);
+    if (id !== "aurelia") {
+      await click("suite-" + id);
+      await page
+        .locator(".room-list option")
+        .first()
+        .waitFor({ state: "attached" });
+      assert.equal(await page.locator(".floor-list option").count(), levels);
+      await page.locator(".plan-button").click();
+      await page.locator(".suite-pins button").first().click();
+      await page.selectOption(".floor-list", "2");
+      await page.selectOption(".room-list", "1");
+      await page.keyboard.press("w");
+      await page.locator(".back").click();
+    } else await click("visit-" + id);
     if (id === "aurelia") break;
     assert.equal(
       await page.locator("#property-floor option").count(),
