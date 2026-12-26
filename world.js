@@ -1,4 +1,4 @@
-import { forecourts } from "./forecourts.js";
+import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
 import { landmarks, offSite } from "./landmarks.js";
 import { buildingDetails } from "./city-detail.js";
@@ -98,7 +98,13 @@ export async function build(root, onSelect, enter) {
   });
   const terrain = ground.material;
   const sea = water(base, dusk, daylight);
-  const roads = streets(base, site.roads, textures, groves, site.curbs);
+  const roads = streets(
+    base,
+    site.roads,
+    textures,
+    groves.filter(outsideForecourt),
+    site.curbs,
+  );
   let power = 1;
   scene.add(tower, blocks, base, sun, fill, ambient, home);
   const visits = propertyTour(render, scene, sky, textures);
