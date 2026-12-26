@@ -146,7 +146,7 @@ export async function build(root, onSelect, enter) {
     .sort((a, b) => a.position.y - b.position.y);
   const hits = [],
     glow = new Set();
-  landmarks(base, glow);
+  landmarks(base, glow, textures);
   forecourts(base, site, textures, glow);
   floors.forEach((f, i) => {
     f.userData.y = f.position.y;
