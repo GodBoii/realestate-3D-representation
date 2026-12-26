@@ -545,13 +545,14 @@ export async function build(root, onSelect, enter) {
     inside(index, pano, floor) {
       size();
       controls.enabled = false;
-      if (floor) {
+      if (!pano) {
         ground.load();
         tween = dolly = null;
         plan = false;
         shadowArea(false);
         home.visible = marker.visible = false;
-        tower.visible = blocks.visible = base.visible = true;
+        tower.visible = !!floor;
+        blocks.visible = base.visible = true;
         for (const level of floors) level.position.y = level.userData.y;
         tower.getObjectByName("Podium").position.y = 0;
         dome.opacity.value = blocks.material.uniforms.fade.value = 1;
@@ -560,7 +561,7 @@ export async function build(root, onSelect, enter) {
         terrain.opacity = 1;
         roads.light(0, power);
       }
-      tour.start(index, pano, floor);
+      tour.start(index, pano, floor, selected);
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
     },
     stop() {
