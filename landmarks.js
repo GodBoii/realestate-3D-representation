@@ -1,0 +1,222 @@
+import * as T from "three";
+import { buildings } from "./buildings.js";
+import { podium } from "./location.js";
+
+const sites = buildings.slice(1);
+
+// Replace the coarse context blocks on each plot before generating facades and shadows.
+export function offSite([, , [ring]]) {
+  const xs = ring.map((p) => p[0]),
+    zs = ring.map((p) => p[1]);
+  return !sites.some(
+    ({ x, z }) =>
+      Math.min(...xs) < x + 18 &&
+      Math.max(...xs) > x - 18 &&
+      Math.min(...zs) < z + 16 &&
+      Math.max(...zs) > z - 16,
+  );
+}
+
+export function landmarks(base, glow) {
+  const box = new T.BoxGeometry(),
+    oval = new T.CylinderGeometry(0.5, 0.5, 1, 48),
+    leaf = new T.IcosahedronGeometry(0.5, 1);
+  const arch = new T.TorusGeometry(1.55, 0.23, 6, 16, Math.PI);
+  const finish = (color, metalness = 0, roughness = 0.72) =>
+    new T.MeshStandardMaterial({ color, metalness, roughness });
+  const stone = finish(0xffecd2),
+    clay = finish(0xc66441),
+    bronze = finish(0xc69158, 0.63, 0.28),
+    oak = finish(0x9b6036),
+    glass = finish(0x385467, 0.52, 0.14),
+    blue = finish(0x235079, 0.66, 0.12),
+    water = finish(0x23bfc9, 0.25, 0.09),
+    hedge = finish(0x507534),
+    light = finish(0xffb659),
+    curtain = finish(0xbb8054);
+  glow.add(light);
+  glow.add(curtain);
+  for (const { x, z, id, levels } of sites) {
+    const batches = new Map(),
+      transform = new T.Object3D();
+    function part(mat, a, y, b, w, h, d, geo = box, angle = 0) {
+      if (!batches.has(geo)) batches.set(geo, new Map());
+      const group = batches.get(geo);
+      if (!group.has(mat)) group.set(mat, []);
+      transform.position.set(a, y, b);
+      transform.scale.set(w, h, d);
+      transform.rotation.y = angle;
+      transform.updateMatrix();
+      group.get(mat).push(transform.matrix.clone());
+    }
+    function garden(a, y, b, length) {
+      part(stone, a, y, b, length, 0.65, 1.2);
+      for (let j = 0; j < length; j++) {
+        const h = 1.2 + Math.sin(j * 42 + y) * 0.6;
+        part(hedge, a - length / 2 + j + 0.5, y + 0.45, b, 1.7, h, 1.5, leaf);
+        if (j % 7 === 1) {
+          part(oak, a - length / 2 + j, y + 1, b, 0.18, 2, 0.18);
+          part(hedge, a - length / 2 + j, y + 2.4, b, 2.4, 2.8, 2.3, leaf);
+        }
+      }
+    }
+    // Recessed glazing with independent warm bays on all four elevations.
+    function wing(a, y, b, w, d, mat = glass) {
+      part(mat, a, y + 2, b, w, 4, d);
+      for (const side of [-1, 1]) {
+        for (let j = -w / 2; j < w / 2; j += 2) {
+          part(bronze, a + j, y + 2, b + (side * d) / 2, 0.1, 4, 0.23);
+          if (Math.sin(j * 53 + y * 22 + side) > 0.48)
+            part(
+              curtain,
+              a + j + 1,
+              y + 2,
+              b + (side * d) / 2,
+              1.83,
+              3.35,
+              0.05,
+            );
+        }
+        for (let j = -d / 2; j < d / 2; j += 2) {
+          part(bronze, a + (side * w) / 2, y + 2, b + j, 0.23, 4, 0.1);
+          if (Math.cos(j * 41 + y * 18 + side) > 0.52)
+            part(
+              curtain,
+              a + (side * w) / 2,
+              y + 2,
+              b + j + 1,
+              0.05,
+              3.35,
+              1.84,
+            );
+        }
+      }
+    }
+    const roof = levels * 4;
+    part(stone, 0, 0.22, 0, 39, 0.6, 32);
+    if (id !== "saffron") {
+      part(glass, 0, 2, 0, 32, 4, 22);
+      part(bronze, 0, 3.7, 13, 13, 0.36, 5);
+      for (let j = -15; j <= 15; j += 3) part(stone, j, 2, 11.4, 0.42, 4, 0.48);
+    }
+    for (let n = 0; n < levels; n++) {
+      const y = 4 * n;
+      if (id === "pearl") {
+        const shift = Math.sin(n * 0.34) * 2;
+        part(glass, 0, y + 2, 0, 27, 4, 21, oval);
+        part(stone, shift, y + 4, 0, 34, 0.54, 26, oval);
+        part(bronze, shift, y + 3.71, 0, 33.8, 0.12, 25.9, oval);
+        for (let j = 0; j < 40; j++) {
+          const t = (j * Math.PI) / 20;
+          part(
+            j % 5 === 0 ? stone : bronze,
+            13.5 * Math.sin(t),
+            y + 2,
+            10.5 * Math.cos(t),
+            0.18,
+            4,
+            0.38,
+            box,
+            t,
+          );
+          if (Math.sin(j * 43 + y) > 0.33)
+            part(
+              curtain,
+              13.5 * Math.sin(t + 0.078),
+              y + 2,
+              10.5 * Math.cos(t + 0.078),
+              1.56,
+              3.2,
+              0.14,
+              box,
+              t + 0.078,
+            );
+        }
+      } else if (id === "saffron") {
+        wing(0, y, -9, 32, 8);
+        for (const side of [-1, 1]) {
+          wing(side * 12, y, 4, 8, 18);
+          for (let j = -12; j < 12; j += 4) {
+            part(clay, side * 17, y + 1.22, j, 0.65, 2.5, 0.8);
+            part(clay, side * 17, y + 2.42, j + 2, 1, 1, 1, arch, Math.PI / 2);
+          }
+          part(clay, side * 12, y + 4, 4, 11, 0.48, 20);
+          for (let j = -4; j <= 4; j += 4) {
+            part(clay, side * 12 + j, y + 1.22, 14, 0.7, 2.5, 0.65);
+            if (j < 4)
+              part(clay, side * 12 + j + 2, y + 2.42, 14, 1, 1, 1, arch);
+          }
+        }
+        part(clay, 0, y + 4, -9, 35, 0.52, 10);
+      } else if (id === "canopy") {
+        const step = Math.floor(n / 3) * 3;
+        wing(0, y, -step / 2, 28, 24 - step);
+        part(stone, 0, y + 4, -step / 2, 34, 0.55, 29 - step);
+        garden(0, y + 4.5, 13.6 - step, 32);
+        for (const side of [-1, 1])
+          part(oak, side * 15, y + 2, -step / 2, 0.45, 4, 6);
+      } else if (id === "meridian") {
+        const tier = Math.floor(n / 12);
+        wing(0, y, 0, 30 - tier * 4, 24 - tier * 2, blue);
+        part(bronze, 0, y + 4, 0, 30.4 - tier * 4, 0.18, 24.4 - tier * 2);
+        for (const side of [-1, 1]) {
+          for (let j = -14 + 2 * tier; j <= 14 - 2 * tier; j += 4)
+            part(bronze, j, y + 2, side * (12.4 - tier), 0.29, 4, 0.95);
+          for (let j = -10; j <= 10; j += 4)
+            part(bronze, side * (15.4 - 2 * tier), y + 2, j, 0.95, 4, 0.32);
+        }
+      } else {
+        for (const side of [-1, 1]) {
+          const a = side * 12;
+          wing(a, y, 0, 10, 20);
+          part(stone, a, y + 4, 0, 12, 0.32, 22);
+          for (let j = -9; j <= 9; j += 1.5)
+            part(oak, side * 17.5, y + 2, j, 0.84, 4, 0.28);
+          part(oak, a + side * 3, y + 2, 10.5, 2, 4, 0.7);
+        }
+        if (n === 17 || n === 18) {
+          wing(0, y, 0, 14, 8);
+          part(light, 0, y, 0, 14, 0.17, 9);
+          part(stone, 0, y + 4, 0, 14, 0.4, 9);
+        }
+      }
+    }
+    if (id === "pearl") {
+      part(water, 0, roof + 0.32, 2, 23, 0.2, 12, oval);
+      for (let j = -8; j <= 8; j += 4) {
+        part(stone, j, roof + 3, -6, 3.7, 0.18, 4);
+        for (const k of [-1, 1])
+          part(bronze, j + k * 1.6, roof + 1.6, -6, 0.13, 3, 0.13);
+      }
+    } else if (id === "meridian") {
+      part(blue, 0, roof + 3, 0, 18, 6, 16);
+      for (let i = 0; i < 3; i++) part(light, 0, roof + 2 * i, 0, 19, 0.22, 17);
+    } else if (id === "saffron") {
+      garden(0, 1, 10, 12);
+      part(water, 0, 0.6, 2, 5, 0.24, 5, oval);
+      for (const side of [-1, 1]) {
+        for (let j = -2; j <= 8; j += 4) {
+          part(oak, side * 5, 1.25, j, 1.7, 0.16, 1.7, oval);
+          part(bronze, side * 5, 0.9, j, 0.28, 0.75, 0.28);
+          for (const d of [-1, 1])
+            part(stone, side * 5, 1, j + d * 1.15, 0.7, 0.75, 0.65);
+        }
+      }
+      for (let i = 0; i < 4; i++) garden(0, roof + 0.5, -7 - i, 30);
+    } else if (id === "haven") {
+      for (const a of [-12, 12]) garden(a, roof + 0.5, 8, 11);
+      garden(0, 76.5, 3, 13);
+    }
+    const group = new T.Group();
+    group.name = id;
+    group.position.set(x, -podium, z);
+    base.add(group);
+    for (const [geometry, materials] of batches)
+      for (const [material, matrices] of materials) {
+        const mesh = new T.InstancedMesh(geometry, material, matrices.length);
+        matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+        mesh.castShadow = mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+  }
+}
