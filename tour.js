@@ -1,3 +1,5 @@
+import { windowLight } from "./window-light.js";
+import { linen } from "./textiles.js";
 import { reflection } from "./reflections.js";
 import { rooms, route, clearAt } from "./room-path.js";
 import { sharedFloor } from "./shared-floor.js";
@@ -42,13 +44,8 @@ export function interior(renderer, home, sky, exterior, textures) {
 
   const curtains = new T.Group();
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const fabric = new T.MeshStandardMaterial({
-    ...textures.linen,
-    color: 0xfff0d7,
-    roughness: 0.96,
-    side: T.DoubleSide,
-  });
-  const cloth = new T.PlaneGeometry(11, 2.32, 432, 12);
+  const fabric = linen(textures, 0xfff0d7, { side: T.DoubleSide });
+  const cloth = new T.PlaneGeometry(11, 2.32, 432, 64);
   const { position, uv: curtainUV } = cloth.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
@@ -62,6 +59,8 @@ export function interior(renderer, home, sky, exterior, textures) {
     );
     position.setY(i, y + 0.006 * Math.sin(phase) * (0.5 - y * 0.42));
     curtainUV.setXY(i, x * 1.2, y * 1.2);
+    const hem = Math.abs(y) > 1.12;
+    if (hem) position.setZ(i, position.getZ(i) + 0.008);
   }
   cloth.computeVertexNormals();
   for (const side of [-1, 1]) {
@@ -98,7 +97,10 @@ export function interior(renderer, home, sky, exterior, textures) {
     pull(start);
   }
   const { ceiling, lamps } = apartment(suite, textures);
+  const windowFill = windowLight(suite, 21.8, 2.22, 6.04);
   function illuminate() {
+    if (shared) shared.fill?.(daylight, nightlight);
+    else windowFill(daylight, nightlight, closure);
     for (const { lamp, power } of shared?.lights ?? lamps)
       lamp.intensity =
         power *
@@ -107,6 +109,7 @@ export function interior(renderer, home, sky, exterior, textures) {
           daylight * 0.58 +
           (shared ? 0 : closure * 0.4));
     if (shared?.water) {
+      shared.water.uniforms.time.refresh();
       shared.water.uniforms.day.value = daylight;
       shared.water.uniforms.night.value = nightlight;
     }
@@ -114,7 +117,7 @@ export function interior(renderer, home, sky, exterior, textures) {
       (0.83 + daylight * 0.38 - nightlight * 0.62) *
       (shared ? 1 : 1 - 0.43 * closure);
     sun.intensity =
-      (2.35 + daylight * 1.1 - nightlight * 2.35) *
+      (2.12 + daylight * 1.02 - nightlight * 2.12) *
       (shared ? 1 : 1 - 0.86 * closure);
   }
   let daylight = 0,
@@ -531,7 +534,7 @@ export function interior(renderer, home, sky, exterior, textures) {
         .lerp(new T.Color(0xdcedff), day)
         .lerp(new T.Color(0x86aaff), night);
       bounce.groundColor.set(0xd6a27a).lerp(new T.Color(0xe6d7bc), day);
-      bounce.intensity = 1.16 + day * 0.58 - night * 0.85;
+      bounce.intensity = 1.04 + day * 0.5 - night * 0.74;
 
       renderer.shadowMap.needsUpdate = true;
       draw();
