@@ -1,3 +1,4 @@
+import { landmarks, offSite } from "./landmarks.js";
 import { buildingDetails } from "./city-detail.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
@@ -52,6 +53,7 @@ export async function build(root, onSelect, enter) {
   sun.position.set(-70, 120, 60);
   const fill = new T.DirectionalLight(0xbfe0ff, 1.2);
   fill.position.set(60, 35, -30);
+  site.buildings = site.buildings.filter(offSite);
   const blocks = surroundings(site.buildings);
   const base = new T.Group();
   base.add(buildingDetails(site.buildings, { mapDriveway: false }));
@@ -135,6 +137,7 @@ export async function build(root, onSelect, enter) {
     .sort((a, b) => a.position.y - b.position.y);
   const hits = [],
     glow = new Set();
+  landmarks(base, glow);
   floors.forEach((f, i) => {
     f.userData.y = f.position.y;
     f.traverse((o) => {
@@ -163,7 +166,8 @@ export async function build(root, onSelect, enter) {
   );
   scene.add(marker);
   const ray = new T.Raycaster();
-  let selected = 24,
+  let property,
+    selected = 24,
     plan = false,
     active = false,
     dirty = true,
@@ -173,8 +177,26 @@ export async function build(root, onSelect, enter) {
     startPoint;
   const small = () => innerWidth <= 740 || innerWidth <= innerHeight;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const focus = () => new T.Vector3(0, plan ? 0 : 52, 0);
+  const focus = () =>
+    property
+      ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
+      : new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
+    if (property) {
+      const distance =
+        Math.max(95, property.levels * 8.4, 87 / camera.aspect) *
+        (small() ? 1.22 : 1);
+      const bearing = {
+        pearl: [-1, 0.52, -0.36],
+        saffron: [-0.46, 0.64, 1],
+        canopy: [-1, 0.48, 0.48],
+        meridian: [-0.42, 0.38, 1],
+        haven: [0.26, 0.39, 1],
+      };
+      return new T.Vector3(...bearing[property.id])
+        .setLength(distance)
+        .add(focus());
+    }
     const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-87, 34, 191);
     const distance = plan
       ? Math.max(45, (small() ? 46 : 68) / camera.aspect)
@@ -286,8 +308,15 @@ export async function build(root, onSelect, enter) {
     dolly = null;
   });
   function select(n, focusLevel = true) {
+    if (property && focusLevel && tween && !tween.fromPlan) {
+      tween = null;
+      controls.enabled = true;
+      setCamera();
+    }
     if (focusLevel && active && !plan && !tween) {
-      const dest = new T.Vector3(0, (n - 1) * 3.6 + 1.8, 0);
+      const dest = property
+        ? new T.Vector3(property.x, 4 * n - 9, property.z)
+        : new T.Vector3(0, (n - 1) * 3.6 + 1.8, 0);
       const offset = camera.position.clone().sub(controls.target).setLength(83);
       dolly = {
         time: performance.now(),
@@ -369,7 +398,7 @@ export async function build(root, onSelect, enter) {
         roads.light(fade, power);
         sea.alpha.value = 1 - fade;
       }
-      marker.visible = lift < 0.01 && !plan;
+      marker.visible = !property && lift < 0.01 && !plan;
       controls.target.lerpVectors(tween.target, focus(), s);
       controls.target.y += tracking;
       camera.position.lerpVectors(tween.eye, eye(), s);
@@ -382,7 +411,8 @@ export async function build(root, onSelect, enter) {
       if (t === 1) {
         tween = null;
         controls.enabled = true;
-        tower.visible = blocks.visible = base.visible = marker.visible = !plan;
+        tower.visible = blocks.visible = base.visible = !plan;
+        marker.visible = !property && !plan;
         dome.opacity.value = plan ? 0 : 1;
         home.visible = plan;
         scene.fog = plan ? null : fog;
@@ -413,7 +443,8 @@ export async function build(root, onSelect, enter) {
       dirty = false;
     }
   }
-  function start(mode, n, holder, names) {
+  function start(mode, n, holder, names, building) {
+    property = building;
     cancelAnimationFrame(frame);
     tour.stop();
     controls.enabled = true;
@@ -428,7 +459,7 @@ export async function build(root, onSelect, enter) {
     controls.minDistance = 1;
     controls.maxDistance = 800;
     tower.visible = base.visible = blocks.visible = true;
-    marker.visible = !plan;
+    marker.visible = !property && !plan;
     home.visible = plan || wasPlan;
     dome.opacity.value = 1;
     blocks.material.uniforms.fade.value = 1;
@@ -456,7 +487,8 @@ export async function build(root, onSelect, enter) {
       setCamera();
     }
     if (!wasPlan && !plan) {
-      camera.position.set(-162, 93, 217);
+      if (property) camera.position.copy(eye()).add(new T.Vector3(-30, 16, 8));
+      else camera.position.set(-162, 93, 217);
       controls.target.copy(focus());
     }
     controls.enabled = false;
@@ -470,7 +502,7 @@ export async function build(root, onSelect, enter) {
     animate(performance.now());
   }
   function hit(e) {
-    if (!active || plan || tween) return;
+    if (!active || plan || tween || property) return;
     ray.setFromCamera(
       {
         x: (2 * e.clientX) / innerWidth - 1,
@@ -542,10 +574,14 @@ export async function build(root, onSelect, enter) {
         dolly = {
           time: performance.now(),
           duration: 1650,
-          dest: new T.Vector3(0, 5.4, 0),
+          dest: property
+            ? new T.Vector3(property.x, 4, property.z)
+            : new T.Vector3(0, 5.4, 0),
           from: controls.target.clone(),
           origin: camera.position.clone(),
-          end: new T.Vector3(-46, -5.32, 28),
+          end: property
+            ? new T.Vector3(property.x - 10, -5.32, property.z + 31)
+            : new T.Vector3(-46, -5.32, 28),
         };
       } else if (go === "reset") setCamera();
       else
