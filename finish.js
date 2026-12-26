@@ -1,3 +1,4 @@
+import { linen, welt } from "./textiles.js";
 import { detailing } from "./detailing.js";
 import { houseplants } from "./landscape.js";
 import * as T from "three";
@@ -389,10 +390,10 @@ export function furnishings(suite, textures) {
     metalness: 0.82,
     roughness: 0.28,
   });
-  const fabric = new T.MeshStandardMaterial({
-    ...textures.linen,
-    color: 0xffedcb,
-    roughness: 0.88,
+  const fabric = linen(textures, 0xffefda);
+  const piping = new T.MeshStandardMaterial({
+    color: 0xc3996a,
+    roughness: 0.84,
   });
   fabric.color.multiplyScalar(1.44);
   const glow = new T.MeshBasicMaterial({ color: 0xffeaba });
@@ -431,7 +432,9 @@ export function furnishings(suite, textures) {
       );
     }
     g.computeVertexNormals();
-    return add(g, x, y, z, mat);
+    const result = add(g, x, y, z, mat);
+    result.add(new T.Mesh(welt(w, h, d), piping));
+    return result;
   }
   function cyl(x, y, z, r, h, m) {
     return add(new T.CylinderGeometry(r, r, h, 48), x, y, z, m);
@@ -439,17 +442,15 @@ export function furnishings(suite, textures) {
   for (let i = 0; i < 5; i++) {
     const x = -2.55 + i * 1.05;
     soft(x, 0.62, 0.98, 1.055, 0.25, 1.32, fabric);
+    add(welt(1.055, 1.32, 0.062, true), x, 0.62, 0.98, piping);
     const cushion = pillow(
       x,
-      1.02,
-      0.79,
+      1.013,
+      0.885,
       0.65,
       0.64,
       0.23,
-      new T.MeshStandardMaterial({
-        color: [0x984521, 0xf1dabc, 0xb88953, 0x633a2b, 0xe7d6b8][i],
-        ...textures.linen,
-      }),
+      linen(textures, [0x984521, 0xf1dabc, 0xb88953, 0x633a2b, 0xe7d6b8][i]),
     );
     cushion.rotation.set(-0.31, 0.12 * Math.cos(i), 0.1 * Math.sin(i * 2));
     soft(x, 0.95, 0.44, 1.05, 0.58, 0.42, fabric).rotation.x = 0.1;
