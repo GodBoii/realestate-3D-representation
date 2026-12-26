@@ -100,10 +100,40 @@ export function landmarks(base, glow) {
       part(light, 0, 3.49, 15.25, 12.6, 0.065, 0.12);
       part(glass, 0, 2, 12.46, 9, 3, 0.58);
       for (const side of [-1, 1]) {
-        part(oak, side * 1.05, 1.97, 12.87, 2.06, 2.89, 0.19);
+        part(
+          id === "meridian" ? blue : oak,
+          side * 1.05,
+          1.97,
+          12.87,
+          2.06,
+          2.89,
+          0.19,
+        );
         part(bronze, side * 0.18, 1.87, 13.04, 0.059, 1.07, 0.12);
         for (let j = 0; j < 11; j++)
-          part(bronze, side * (2.2 + j * 0.21), 2, 12.91, 0.075, 2.96, 0.26);
+          part(
+            id === "haven" ? oak : bronze,
+            side * (2.2 + j * 0.21),
+            2,
+            12.91,
+            0.075,
+            2.96,
+            0.26,
+          );
+        if (id === "haven")
+          for (let j = 0; j < 11; j++)
+            part(oak, side * 3.25, 0.65 + j * 0.27, 13.07, 2.2, 0.04, 0.05);
+        if (id === "pearl")
+          for (const h of [0.65, 3.36])
+            part(stone, side * 3.27, h, 13.08, 2.28, 0.14, 0.34);
+        if (id === "canopy") garden(side * 4.35, 0.89, 14.4, 3);
+        if (id === "meridian")
+          for (const j of [0, 1, 2])
+            part(blue, side * (2.54 + j * 0.68), 2, 13.08, 0.6, 2.82, 0.08);
+        for (const y of [0.78, 3.14])
+          part(bronze, side * 1.05, y, 12.98, 1.77, 0.028, 0.04);
+        for (const a of [0.19, 1.92])
+          part(bronze, side * a, 1.96, 12.98, 0.026, 2.4, 0.04);
         part(light, side * 2.14, 2, 12.94, 0.038, 2.96, 0.14);
       }
       for (let j = -15; j <= 15; j += 3) part(stone, j, 2, 11.4, 0.42, 4, 0.48);
@@ -201,7 +231,7 @@ export function landmarks(base, glow) {
       part(blue, 0, roof + 3, 0, 18, 6, 16);
       for (let i = 0; i < 3; i++) part(light, 0, roof + 2 * i, 0, 19, 0.22, 17);
     } else if (id === "saffron") {
-      garden(0, 1, 10, 12);
+      for (const side of [-1, 1]) garden(side * 5.6, 1, 10, 4);
       part(water, 0, 0.6, 2, 5, 0.24, 5, oval);
       for (const side of [-1, 1]) {
         for (let j = -2; j <= 8; j += 4) {
