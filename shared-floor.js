@@ -104,7 +104,7 @@ export function sharedFloor(id, textures, sky) {
         );
       }
     if (!batches.has(material)) batches.set(material, []);
-    batches.get(material).push(g);
+    batches.get(material).push(g.index ? g.toNonIndexed() : g);
   }
   function box(m, x, y, z, w, h, d, r = 0, rx = 0) {
     add(
