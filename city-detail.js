@@ -21,7 +21,94 @@ export function buildingDetails(features) {
     }
   }
   for (const [base, height, [ring]] of features) {
-    if (base > 0 || height < 8 || Math.hypot(...ring[0]) > 285) continue;
+    const distance = Math.hypot(...ring[0]);
+    if (base > 0 || height < 8 || distance > 1050) continue;
+    // Place equipment only where the footprint encloses the whole service core.
+    const vertices = ring.slice(1);
+    const cx = vertices.reduce((s, p) => s + p[0], 0) / vertices.length;
+    const cz = vertices.reduce((s, p) => s + p[1], 0) / vertices.length;
+    const size = height > 55 ? 4 : 2.8;
+    const inside = (x, z) =>
+      ring.slice(1).reduce((odd, [u, v], j) => {
+        const [a, b] = ring[j];
+        return v > z !== b > z && x < ((a - u) * (z - v)) / (b - v) + u
+          ? !odd
+          : odd;
+      }, false);
+    if (
+      [-size, size].every((x) =>
+        [-size, size].every((z) => inside(cx + x, cz + z)),
+      )
+    ) {
+      const h = height > 55 ? 4.5 : 1.8;
+      add(cx, height + h / 2, cz, size * 1.3, h, size * 1.55, 0, 0x918c82);
+      add(cx, height + h, cz, size * 1.42, 0.21, size * 1.67, 0, 0xb4b3aa);
+      add(
+        cx + size * 0.36,
+        height + h + 0.54,
+        cz + 0.39,
+        1.4,
+        0.97,
+        1.39,
+        0,
+        0x4a4846,
+      );
+      if (height > 34) {
+        add(cx, height + h + 2, cz - size * 0.51, 0.11, 5, 0.11, 0, 0x4c5657);
+        for (let j = 0; j < 3; j++)
+          add(
+            cx,
+            height + h + 3 + j * 0.53,
+            cz - size * 0.51,
+            1 - 0.21 * j,
+            0.08,
+            0.08,
+            0,
+            0x44484b,
+          );
+      }
+    }
+    if (height > 106) {
+      // Crown screens and recessed mechanical floors follow each mapped wall.
+      const warm = height % 3 === 0;
+      const edge = warm ? 0xb29c86 : 0x848f98;
+      for (let i = 1; i < ring.length; i++) {
+        const [x, z] = ring[i - 1],
+          [u, v] = ring[i];
+        const length = Math.hypot(u - x, v - z);
+        if (length < 2) continue;
+        const yaw = -Math.atan2(v - z, u - x);
+        const strip = (y, h, d, color) =>
+          add((x + u) / 2, y, (z + v) / 2, length, h, d, yaw, color);
+        strip(height + 0.52, 1.04, 1.4, edge);
+        strip(height - 3.1, 3.1, 1.2, 0x36434a);
+        strip(height - 4.96, 0.78, 1.9, edge);
+        for (
+          let f = 34 + (height % 21);
+          f < height - 11;
+          f += 39 + (height % 15)
+        ) {
+          strip(f, 2.32, 1.23, 0x45545a);
+          strip(f + 1.27, 0.33, 1.78, edge);
+        }
+        if (length < 6) continue;
+        const divisions = Math.ceil(length / (warm ? 9 : 14));
+        for (let j = 0; j < divisions; j++) {
+          const t = j / divisions;
+          add(
+            x + (u - x) * t,
+            height * 0.5,
+            z + (v - z) * t,
+            0.76,
+            height,
+            1.26,
+            yaw,
+            edge,
+          );
+        }
+      }
+    }
+    if (distance > 285) continue;
     const walls = ring.slice(1).map(([u, v], i) => {
       const [x, z] = ring[i];
       return { x, z, dx: u - x, dz: v - z, len: Math.hypot(u - x, v - z) };
