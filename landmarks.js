@@ -1,3 +1,4 @@
+import { crown, leafMaterial } from "./street-planting.js";
 import * as T from "three";
 import { buildings } from "./buildings.js";
 import { podium } from "./location.js";
@@ -17,10 +18,12 @@ export function offSite([, , [ring]]) {
   );
 }
 
-export function landmarks(base, glow) {
+export function landmarks(base, glow, textures) {
   const box = new T.BoxGeometry(),
     oval = new T.CylinderGeometry(0.5, 0.5, 1, 48),
-    leaf = new T.IcosahedronGeometry(0.5, 1);
+    leaf = crown(98, true),
+    tree = crown(651, true),
+    rail = new T.CylinderGeometry(0.5, 0.5, 1, 56, 1, true);
   const arch = new T.TorusGeometry(1.55, 0.23, 6, 16, Math.PI);
   const finish = (color, metalness = 0, roughness = 0.72) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -31,9 +34,59 @@ export function landmarks(base, glow) {
     glass = finish(0x385467, 0.52, 0.14),
     blue = finish(0x235079, 0.66, 0.12),
     water = finish(0x23bfc9, 0.25, 0.09),
-    hedge = finish(0x507534),
+    hedge = leafMaterial(),
     light = finish(0xffb659),
     curtain = finish(0xbb8054);
+  for (const [m, kind] of [
+    [stone, "concrete"],
+    [oak, "oak"],
+    [clay, "plaster"],
+  ]) {
+    Object.assign(m, textures[kind]);
+    m.normalScale.setScalar(0.29);
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+ vec3 metric=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ vec2 surfaceSize=vec2(abs(normal.x)>.5?metric.z:metric.x,abs(normal.y)>.5?metric.z:metric.y);
+ vMapUv*=max(vec2(.4),surfaceSize*.39);
+ vNormalMapUv=vRoughnessMapUv=vMapUv;`,
+      );
+    };
+  }
+  const railing = new T.MeshStandardMaterial({
+    color: 0x8baab3,
+    roughness: 0.13,
+    metalness: 0.46,
+    transparent: true,
+    opacity: 0.31,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  // Recessed curtain bays have shadowed reveals and pleats under the glazing.
+  curtain.metalness = 0.22;
+  curtain.roughness = 0.24;
+  curtain.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec2 bayUv;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n bayUv=uv;",
+      );
+    shader.fragmentShader =
+      "varying vec2 bayUv;\n" +
+      shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+ vec2 edge=min(bayUv,1.-bayUv);
+ float pleat=1.+.18*sin(bayUv.x*94.)*(1.-smoothstep(.008,.06,fwidth(bayUv.x)));
+ float reveal=.34+.66*smoothstep(0.,.17,min(edge.x,edge.y));
+ float blind=1.-.56*smoothstep(.72,.76,bayUv.y);
+ totalEmissiveRadiance*=reveal*pleat*blind*(.53+.52*bayUv.y);
+ diffuseColor.rgb*=pleat*reveal;`,
+      );
+  };
   glow.add(light);
   glow.add(curtain);
   for (const { x, z, id, levels } of sites) {
@@ -56,7 +109,7 @@ export function landmarks(base, glow) {
         part(hedge, a - length / 2 + j + 0.5, y + 0.45, b, 1.7, h, 1.5, leaf);
         if (j % 7 === 1) {
           part(oak, a - length / 2 + j, y + 1, b, 0.18, 2, 0.18);
-          part(hedge, a - length / 2 + j, y + 2.4, b, 2.4, 2.8, 2.3, leaf);
+          part(hedge, a - length / 2 + j, y + 1.86, b, 2.85, 2.44, 2.72, tree);
         }
       }
     }
@@ -144,6 +197,8 @@ export function landmarks(base, glow) {
         const shift = Math.sin(n * 0.34) * 2;
         part(glass, 0, y + 2, 0, 27, 4, 21, oval);
         part(stone, shift, y + 4, 0, 34, 0.54, 26, oval);
+        part(railing, shift, y + 4.78, 0, 33.45, 1.04, 25.45, rail);
+        part(bronze, shift, y + 5.32, 0, 33.52, 0.057, 25.52, rail);
         part(bronze, shift, y + 3.71, 0, 33.8, 0.12, 25.9, oval);
         for (let j = 0; j < 40; j++) {
           const t = (j * Math.PI) / 20;
@@ -192,6 +247,13 @@ export function landmarks(base, glow) {
         wing(0, y, -step / 2, 28, 24 - step);
         part(stone, 0, y + 4, -step / 2, 34, 0.55, 29 - step);
         garden(0, y + 4.5, 13.6 - step, 32);
+        for (const k of [-1, 1]) {
+          part(railing, k * 16.81, y + 4.81, -step / 2, 0.035, 1.1, 28 - step);
+          part(bronze, k * 16.81, y + 5.38, -step / 2, 0.08, 0.055, 28 - step);
+          for (let j = 0; j < 28 - step; j += 2)
+            part(bronze, k * 16.81, y + 4.83, j - 14, 0.07, 1.1, 0.05);
+        }
+        part(light, 0, y + 3.697, 14 - step, 29, 0.027, 0.05);
         for (const side of [-1, 1])
           part(oak, side * 15, y + 2, -step / 2, 0.45, 4, 6);
       } else if (id === "meridian") {
@@ -254,7 +316,8 @@ export function landmarks(base, glow) {
       for (const [material, matrices] of materials) {
         const mesh = new T.InstancedMesh(geometry, material, matrices.length);
         matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.castShadow = !material.transparent;
+        mesh.receiveShadow = true;
         group.add(mesh);
       }
   }
