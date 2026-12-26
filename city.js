@@ -1,5 +1,6 @@
 import { spanCenter } from "./bandra.js";
 import { siteCenter } from "./location.js";
+import { gatewayCenter } from "./gateway.js";
 import { landmarks } from "./sea-link.js";
 import { imagery, streets, streetNames, finishWalls } from "./streets.js";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
@@ -7,12 +8,12 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 setWorkerUrl(workerUrl);
 const places = [
-  [...siteCenter, 16.8],
+  [...siteCenter, 17.08],
   [...spanCenter, 16.8],
-  [72.829, 18.998, 15.4],
+  [72.829, 18.998, 15.95],
   [72.8238, 18.943, 15],
-  [72.866, 19.066, 15],
-  [72.8347, 18.922, 16],
+  [72.866, 19.066, 15.75],
+  [...gatewayCenter, 17.85],
   [72.863, 19.072, 11],
 ];
 export function build(container, open, toast) {
@@ -88,7 +89,26 @@ export function build(container, open, toast) {
       },
       base("parks", "fill", "landcover", { "fill-color": "#344947" }),
       base("sea", "fill", "water", { "fill-color": "#13293a" }),
-      ...streets,
+      ...streets.map((layer) => {
+        // Replace just the monument's masonry and roof, keeping the tiled ground shadow.
+        if (!["buildings", "caps", "services"].includes(layer.id)) return layer;
+        return {
+          ...layer,
+          filter: [
+            "all",
+            layer.filter,
+            [
+              "any",
+              ["!", ["in", ["get", "h"], ["literal", [20, 21, 22, 25]]]],
+              [
+                ">",
+                ["distance", { type: "Point", coordinates: gatewayCenter }],
+                23,
+              ],
+            ],
+          ],
+        };
+      }),
       streetNames,
       {
         id: "concept",
@@ -124,7 +144,7 @@ export function build(container, open, toast) {
     canvasContextAttributes: { antialias: true },
     style,
     center: home,
-    zoom: 16.8,
+    zoom: places[0][2],
     pitch: 58,
     bearing: -28,
     maxPitch: 75,
@@ -138,7 +158,9 @@ export function build(container, open, toast) {
     transformRequest: (url, type) => {
       const match =
         type === "Tile" &&
-        url.match(/openfreemap.org.*\/14\/(1150[4-6])\/(73(?:08|09|10|11))\.pbf/);
+        url.match(
+          /openfreemap.org.*\/14\/(1150[4-6])\/(73(?:08|09|10|11))\.pbf/,
+        );
       return {
         url: match ? root + "/" + match[1] + "-" + match[2] + ".pbf" : url,
       };
@@ -208,7 +230,7 @@ export function build(container, open, toast) {
       center: [x, y],
       zoom: n === 1 && container.clientWidth < 600 ? 16.1 : zoom,
       pitch: n === 6 ? 10 : 58,
-      bearing: n === 1 ? 75 : -28,
+      bearing: n === 1 ? 75 : n === 5 ? -49 : -28,
       duration: reduced.matches ? 0 : 1850,
     });
   }
