@@ -1,17 +1,23 @@
+import { apartment } from "./apartment.js";
+import { entrance } from "./entrance.js";
 import { floorEye, localPoint, podium } from "./location.js";
 import { spanCenter } from "./bandra.js";
 import { furnishings } from "./finish.js";
 import * as T from "three";
 const clamp = T.MathUtils.clamp;
 const points = [
-  [3.08, 1.45, 3.47, 1.91],
-  [5.2, 1.55, 4.92, -2.26],
-  [3.55, 1.47, -2, 2.14],
-  [0, 1.53, 6.32, 0],
+  [3.63, 1.42, 1.94, 1.23],
+  [5.06, 1.39, 5.42, -2.33],
+  [3.68, 1.45, -0.25, 2.28],
+  [2.42, 1.55, 6.22, 0.92],
 ];
 export function interior(renderer, home, sky, exterior, textures) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(74, 1, 0.03, 180);
+  const doorway = entrance(textures);
+  const outside = new T.PerspectiveCamera(60, 1, 0.14, 7200);
+  let residence = 24,
+    entry = 1;
   const canvas = renderer.domElement;
   const loader = new T.TextureLoader();
   const lounge = loader.load("/view0.webp", draw);
@@ -76,58 +82,23 @@ export function interior(renderer, home, sky, exterior, textures) {
         panel.position.x =
           Math.sign(panel.position.x) * (11 - 5.5 * panel.scale.x);
       }
+      illuminate();
       renderer.shadowMap.needsUpdate = true;
       draw();
       if (t < 1) curtainFrame = requestAnimationFrame(pull);
     }
     pull(start);
   }
-  const ceiling = new T.Mesh(
-    new T.BoxGeometry(22.9, 0.13, 13.95),
-    new T.MeshStandardMaterial({ ...textures.plaster, color: 0xfff0dd }),
-  );
-  ceiling.position.set(0, 2.46, -1);
-  suite.add(ceiling);
-  const walnut = new T.MeshStandardMaterial({
-    ...textures.oak,
-    roughness: 0.51,
-  });
-  const trim = new T.MeshStandardMaterial({ color: 0x6b432a });
-  const led = new T.MeshBasicMaterial({ color: 0xffdf97 });
-  function beam(x, y, z, w, h, d, mat) {
-    const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
-    mesh.position.set(x, y, z);
-    suite.add(mesh);
+  const { ceiling, lamps } = apartment(suite, textures);
+  function illuminate() {
+    for (const { lamp, power } of lamps)
+      lamp.intensity =
+        power * (1 + nightlight * 1.85 - daylight * 0.58 + closure * 0.4);
+    sun.intensity =
+      (2.35 + daylight * 1.1 - nightlight * 2.35) * (1 - 0.86 * closure);
   }
-  for (const side of [-1, 1]) {
-    beam(side * 4.17, 1.2, 2, 0.06, 2.4, 7.96, walnut);
-    for (let j = 0; j < 18; j++)
-      beam(side * 4.09, 1.2, -1.84 + j * 0.14, 0.09, 2.4, 0.064, trim);
-    beam(side * 7.9, 1.2, -1.73, 4.5, 2.39, 0.07, walnut);
-  }
-  for (const x of [-11, -4.3, 4.3, 11]) {
-    beam(x, 2.33, 0, 0.2, 0.16, 12, trim);
-    beam(x, 2.24, 0, 0.045, 0.02, 12, led);
-  }
-  for (const z of [-7.6, 5.85]) {
-    beam(0, 2.33, z, 22.7, 0.15, 0.23, trim);
-    beam(0, 2.24, z, 22.7, 0.02, 0.047, led);
-  }
-  for (let n = -21; n <= 21; n++)
-    beam(n * 0.5, 1.19, -7.73, 0.23, 2.36, 0.14, trim);
-  for (let j = -6; j <= 6; j++) beam(0, 0.008, j, 22, 0.005, 0.005, trim);
-  for (let j = -11; j <= 11; j++) beam(j, 0.008, -1, 0.005, 0.005, 14, trim);
-  for (const x of [-3, -1.5, 0, 1.5, 3]) {
-    beam(x, 2, 4.1, 0.018, 0.76, 0.018, trim);
-    const orb = new T.Mesh(new T.SphereGeometry(0.11, 20, 16), led);
-    orb.position.set(x, 1.66, 4.1);
-    suite.add(orb);
-  }
-  for (const x of [-7, 0, 7]) {
-    const l = new T.PointLight(0xffc584, 1.1, 9);
-    l.position.set(x, 1.89, 1);
-    suite.add(l);
-  }
+  let daylight = 0,
+    nightlight = 0;
   const bounce = new T.HemisphereLight(0xffeddc, 0xb08d7c, 0.65);
   scene.add(suite, bounce);
   const sun = new T.DirectionalLight(0xffce99, 3.1);
@@ -147,7 +118,8 @@ export function interior(renderer, home, sky, exterior, textures) {
   suite.add(sun);
   suite.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = o !== ceiling;
+      o.castShadow =
+        o !== ceiling && !o.material.transparent && o.material !== fabric;
       o.receiveShadow = true;
     }
   });
@@ -223,14 +195,38 @@ export function interior(renderer, home, sky, exterior, textures) {
         if (compass.textContent !== label) compass.textContent = label;
       }
     }
-    renderer.render(balcony ? exterior : scene, cam);
+    if (pano || balcony)
+      return renderer.render(balcony ? exterior : scene, cam);
+    // Local +Z faces west. Match both projections but keep independent depth
+    // ranges so the coastline and millimetre-scale fittings stay precise.
+    outside.aspect = cam.aspect;
+    outside.fov = cam.fov;
+    outside.updateProjectionMatrix();
+    outside.rotation.set(pitch, yaw - Math.PI / 2, 0, "YXZ");
+    outside.position.set(
+      -cam.position.z - 5,
+      floorEye(residence) - 1.6 + cam.position.y,
+      cam.position.x,
+    );
+    const refresh = renderer.shadowMap.needsUpdate;
+    renderer.render(exterior, outside);
+    renderer.shadowMap.needsUpdate = refresh;
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.clearDepth();
+      renderer.render(scene, cam);
+      if (entry < 1) doorway(renderer, cam.aspect, residence, entry);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
   }
   function look(index) {
     cancelAnimationFrame(frame);
     const [x, y, z, a] = points[index];
     cam.position.set(x, y, z);
     yaw = Math.PI - a;
-    pitch = -0.18;
+    pitch = index === 3 ? -0.09 : -0.14;
     way = index;
     draw();
   }
@@ -293,7 +289,10 @@ export function interior(renderer, home, sky, exterior, textures) {
     }
     draw();
   }
-  function start(index, isPano, floor) {
+  function start(index, isPano, floor, level = residence) {
+    const arriving = !active && !isPano && !floor && !reduce.matches;
+    residence = level;
+    entry = arriving ? 0 : 1;
     halt();
     active = true;
     renderer.shadowMap.needsUpdate = true;
@@ -304,14 +303,24 @@ export function interior(renderer, home, sky, exterior, textures) {
     cam.near = balcony ? 0.14 : 0.03;
     cam.far = balcony ? 7200 : 180;
     scene.backgroundRotation.y = balcony ? -0.18 : -1.32;
-    scene.background = pano ? null : sky;
-    cam.fov = pano ? 73 : 61;
+    scene.background = null;
+    cam.fov = pano ? 73 : balcony ? 61 : canvas.clientWidth < 600 ? 78 : 66;
     tv.visible = false;
     channel = 0;
     if (balcony) {
       viewFloor(floor, "coast");
-    } else if (!pano) look(index);
-    else {
+    } else if (!pano) {
+      look(index);
+      if (arriving) {
+        const begin = performance.now();
+        function open(now) {
+          entry = reduce.matches ? 1 : clamp((now - begin) / 1750, 0, 1);
+          draw();
+          if (entry < 1) frame = requestAnimationFrame(open);
+        }
+        frame = requestAnimationFrame(open);
+      }
+    } else {
       pitch = -0.04;
       yaw = 0;
       cam.position.set(0, 0, 0);
@@ -321,6 +330,10 @@ export function interior(renderer, home, sky, exterior, textures) {
   canvas.addEventListener("pointerdown", (e) => {
     if (!active) return;
     if (!balcony) cancelAnimationFrame(frame);
+    if (entry < 1) {
+      entry = 1;
+      draw();
+    }
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX, e.clientY, yaw, pitch];
   });
@@ -397,6 +410,10 @@ export function interior(renderer, home, sky, exterior, textures) {
     else halt();
   }
   function stride(distance, rotation = 0) {
+    if (entry < 1) {
+      entry = 1;
+      cancelAnimationFrame(frame);
+    }
     travel = clamp(travel + distance, -0.52, 0.52);
     turning = clamp(turning + rotation, -0.29, 0.29);
     if (walkFrame !== undefined) return;
@@ -422,6 +439,12 @@ export function interior(renderer, home, sky, exterior, textures) {
     stride((key === "w" ? 1 : -1) * (e.repeat ? 0.059 : 0.18));
   };
   function move(dx, dz) {
+    // Slide along a wall when a diagonal step is partially blocked.
+    if (dx && dz) {
+      move(dx, 0);
+      move(0, dz);
+      return;
+    }
     const x = cam.position.x + dx,
       z = cam.position.z + dz;
     if (Math.abs(x) > 11 || z > 7.65 || z < -7.5) return;
@@ -429,6 +452,9 @@ export function interior(renderer, home, sky, exterior, textures) {
       [0, 4.9, 5.2, 1.4],
       [0, 2.13, 4, 1.2],
       [0, -0.93, 5.9, 1.25],
+      [-2.6, -2.1, 1, 1.5],
+      [-2.75, -4, 1.26, 1.26],
+      [2.75, -4, 1.26, 1.26],
       [0, -2.9, 2.4, 1.6],
       [-7.9, -2.2, 3.3, 3.5],
       [7.9, -2.2, 3.3, 3.5],
@@ -446,6 +472,9 @@ export function interior(renderer, home, sky, exterior, textures) {
       return;
     const crossing = (coord, a, b) => (a - coord) * (b - coord) <= 0 && a !== b;
     if (
+      (closure > 0 &&
+        Math.abs(x) > 11 * (1 - closure) - 0.1 &&
+        crossing(5.71, cam.position.z, z)) ||
       (crossing(4.3, Math.abs(cam.position.x), Math.abs(x)) &&
         (z > -2.1 || z < -3.9)) ||
       (crossing(-1.9, cam.position.z, z) && Math.abs(x) > 5.5) ||
@@ -457,15 +486,13 @@ export function interior(renderer, home, sky, exterior, textures) {
   window.addEventListener("keydown", keys);
   return {
     light(day, night) {
-      sun.intensity = 2.35 + day * 1.1 - night * 2.35;
+      daylight = day;
+      nightlight = night;
+      illuminate();
       sun.color.set(0xffce99).lerp(new T.Color(0xfffff3), day);
       sun.position.set(5 - 10 * day, 3.5 + day * 4, 14);
-      bounce.intensity = 0.65 + day * 0.65 - night * 0.29;
+      bounce.intensity = 1.27 + day * 0.76 - night * 0.98;
       scene.environmentIntensity = 0.75 + day * 0.38 - night * 0.52;
-      scene.backgroundIntensity = 1 + day * 0.65 - night * 0.94;
-      suite.children.forEach((o) => {
-        if (o.isPointLight) o.intensity = 1.1 + night * 3.7 - day * 0.85;
-      });
       renderer.shadowMap.needsUpdate = true;
       draw();
     },
