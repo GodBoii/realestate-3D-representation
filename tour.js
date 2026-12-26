@@ -147,8 +147,10 @@ export function interior(renderer, home, sky, exterior, textures) {
     }
   });
   reflection(suite, "floor", 22.42, 13.62, 0, 0.013, -0.98);
+  const mirrors = new T.Group();
+  suite.add(mirrors);
   for (const z of [-3.5, -6.25])
-    reflection(suite, "mirror", 1.82, 0.87, -6.35, 1.65, z - 0.505);
+    reflection(mirrors, "mirror", 1.82, 0.87, -6.35, 1.65, z - 0.505);
   scene.environment = sky;
   scene.environmentIntensity = 0.75;
   scene.backgroundRotation.y = -1.32;
@@ -223,6 +225,28 @@ export function interior(renderer, home, sky, exterior, textures) {
     }
     if (pano || balcony)
       return renderer.render(balcony ? exterior : scene, cam);
+    if (suite.visible) {
+      // The partitions occlude both vanities from the rest of the residence.
+      mirrors.visible = cam.position.x < -4 && cam.position.z < -1.7;
+      // Keep a constant shader light count. Fade distant pools of light before
+      // they leave the active set, including when reversing a room glide.
+      lamps.sort(
+        (a, b) =>
+          a.lamp.position.distanceToSquared(cam.position) -
+          b.lamp.position.distanceToSquared(cam.position),
+      );
+      const cutoff = lamps[6].lamp.position.distanceTo(cam.position);
+      illuminate();
+      lamps.forEach(({ lamp }, i) => {
+        lamp.visible = i < 6;
+        if (lamp.visible)
+          lamp.intensity *= T.MathUtils.smoothstep(
+            cutoff - lamp.position.distanceTo(cam.position),
+            0,
+            0.85,
+          );
+      });
+    }
     // Local +Z faces west. Match both projections but keep independent depth
     // ranges so the coastline and millimetre-scale fittings stay precise.
     outside.aspect = cam.aspect;
