@@ -10,3 +10,4 @@ tools/links.csv
 .env*
 tools/exterior-cache/
 /Aurelia-Exterior-1080p.mp4
+tools/__pycache__/
