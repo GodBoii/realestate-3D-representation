@@ -63,7 +63,7 @@ export const streets = [
     id: "satellite",
     type: "raster",
     source: "imagery",
-    paint: { "raster-saturation": -0.12, "raster-contrast": 0.08 },
+    paint: { "raster-saturation": 0.06, "raster-contrast": 0.12 },
   },
   road("curbs", {
     "line-color": "#e7dfce",
@@ -73,7 +73,7 @@ export const streets = [
   road("asphalt", {
     "line-color": "#494a4a",
     "line-width": roadWidth(0),
-    "line-opacity": 0.64,
+    "line-opacity": 0.8,
   }),
   {
     ...road("markings", {
@@ -82,7 +82,7 @@ export const streets = [
       "line-dasharray": [5, 6],
       "line-opacity": 0.85,
     }),
-    filter: major,
+    filter: ["any", major, ["==", ["get", "class"], "secondary"]],
     minzoom: 16,
   },
   {
@@ -97,7 +97,16 @@ export const streets = [
   extrusion("piers", "pier", "#ada79c"),
   extrusion("decks", "deck", "#57595a"),
   extrusion("rails", "stripe", "#f4e8cf"),
-  extrusion("buildings", "mass", "#c8b99e"),
+  {
+    ...extrusion("buildings", "mass", "#c8b99e"),
+    paint: {
+      "fill-extrusion-base": ["coalesce", ["get", "b"], 0],
+      "fill-extrusion-height": ["-", h, 0.5],
+      "fill-extrusion-color": "#c8b99e",
+      "fill-extrusion-ambient-occlusion-wall-intensity": 0.65,
+      "fill-extrusion-ambient-occlusion-wall-radius": 8,
+    },
+  },
   extrusion(
     "caps",
     "mass",
@@ -114,9 +123,9 @@ export const streets = [
       12,
       "#909fa4",
     ],
-    ["-", h, 0.6],
+    ["-", h, 0.5],
   ),
-  extrusion("services", "roof", "#aaa699"),
+  extrusion("services", "roof", "#928b7d"),
 ];
 export const streetNames = {
   id: "names",
@@ -140,36 +149,78 @@ export const streetNames = {
   },
 };
 
-// Repeat window bays on the vertical faces. A thin concrete cap covers the top.
+// Four floors and eight bays per repeat. Keep the logical bay size close
+// to the original pattern while allowing finer mullions and balcony rails.
 export function finishWalls(map) {
-  for (const [name, stone, glass] of [
-    ["ivory", "#e3d9c6", "#59646a"],
-    ["sand", "#c7ae94", "#46494a"],
-    ["blue", "#a7b7bb", "#354e5b"],
-  ]) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 32;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = stone;
-    ctx.fillRect(0, 0, 32, 32);
-    for (let y = 0; y < 32; y += 8) {
-      ctx.fillStyle = "#0004";
-      ctx.fillRect(0, y, 32, 1);
-      for (let x = 0; x < 32; x += 8) {
-        ctx.fillStyle = glass;
-        ctx.fillRect(x + 1, y + 1, name === "blue" ? 7 : 5, 5);
-        ctx.fillStyle = "#ffffff42";
-        ctx.fillRect(x + 1, y + 2, 2, 4);
-      }
-    }
-    map.addImage(name, ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  function rect(color, ...area) {
+    ctx.fillStyle = color;
+    ctx.fillRect(...area);
   }
+  for (const [name, stone, glass, curtain] of [
+    ["ivory", "#e4dccb", "#56666b", false],
+    ["sand", "#cfae91", "#484f56", false],
+    ["rose", "#ba8771", "#504952", false],
+    ["slate", "#a2acb1", "#415866", true],
+    ["aqua", "#adc4c3", "#3b656c", true],
+    ["bronze", "#c8b090", "#5f5851", true],
+  ]) {
+    rect(stone, 0, 0, 128, 64);
+    for (let y = 0; y < 64; y += 16) {
+      const reflection = ctx.createLinearGradient(0, y, 0, y + 16);
+      reflection.addColorStop(0, glass);
+      reflection.addColorStop(1, curtain ? "#9db2bc" : "#81817b");
+      for (let x = 0; x < 128; x += 16) {
+        const variation = ((x / 16) * 13 + (y / 16) * 7) % 19;
+        const balcony = !curtain && x % 64 < 32;
+        const w = curtain ? 15 : balcony ? 14 : 10;
+        const left = x + Math.floor((16 - w) / 2);
+        const height = curtain ? 15 : 10;
+        rect(reflection, left, y + 1, w, height);
+        rect("#14212c66", left, y + height - 2, w, 3);
+        if (variation < (curtain ? 2 : 6))
+          rect(
+            variation === 1 ? "#ffe1a7bb" : "#eee9d676",
+            left,
+            y + 1,
+            w / 2,
+            height - 2,
+          );
+        rect("#14222a66", left + Math.floor(w / 2), y + 1, 1, height);
+        if (balcony) {
+          rect("#27343480", x, y + 1, 16, 4);
+          rect("#f7ecda", x, y + 5, 16, 1);
+          rect("#513d333d", x, y + 12, 16, 4);
+        }
+        if (curtain && x % 64 === 0) rect(stone, x, y, 2, 16);
+      }
+      rect("#191b2144", 0, y + 15, 128, 1);
+      rect(curtain ? "#ffffff20" : "#ffffff61", 0, y, 128, 1);
+    }
+    map.addImage(name, ctx.getImageData(0, 0, 128, 64), { pixelRatio: 4 });
+  }
+  // Rooftop service blocks have paired condenser fans and louvred screens.
+  rect("#a9a79d", 0, 0, 64, 64);
+  for (const x of [5, 33]) {
+    rect("#75756d", x - 2, 8, 25, 49);
+    rect("#cfcec4", x, 6, 24, 49);
+    for (const y of [18, 42]) {
+      ctx.fillStyle = "#535a59";
+      ctx.beginPath();
+      ctx.arc(x + 12, y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = -6; i <= 6; i += 3) rect("#aaa9a0", x + 5, y + i, 14, 1);
+    }
+  }
+  map.addImage("vents", ctx.getImageData(0, 0, 64, 64), { pixelRatio: 4 });
+  map.setPaintProperty("services", "fill-extrusion-pattern", "vents");
   map.setPaintProperty("buildings", "fill-extrusion-pattern", [
     "case",
-    [">", h, 58],
-    "blue",
-    ["<", ["%", h, 11], 5],
-    "sand",
-    "ivory",
+    [">", h, 54],
+    ["step", ["%", h, 17], "slate", 5, "ivory", 9, "aqua", 14, "bronze"],
+    ["step", ["%", h, 13], "ivory", 5, "sand", 9, "rose", 11, "ivory"],
   ]);
 }
