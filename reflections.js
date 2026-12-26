@@ -35,7 +35,7 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
           vec3 view=normalize(cameraPosition-point);
           float grazing=pow(1.-abs(view.y),3.);
           #ifdef WATER
-            p+=.006*vec2(sin(21.*point.z+phase+sin(13.*point.x)),cos(31.*point.x+phase*1.3+sin(8.*point.z)));
+            p+=.003*vec2(sin(21.*point.z+phase+sin(13.*point.x)),cos(31.*point.x+phase*1.3+sin(8.*point.z)));
           #endif
           vec4 light=texture2D(tDiffuse,p);
           #ifdef POLISHED
@@ -47,7 +47,7 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
             strength=.085+.28*grazing;
           #endif
           #ifdef WATER
-            strength=.25+.66*grazing;
+            strength=.16+.48*grazing;
           #endif
           gl_FragColor=vec4(light.rgb/max(light.a,.001),strength*light.a);
           #include <colorspace_fragment>
@@ -60,13 +60,28 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
   plane.position.set(x, y, z);
   if (!mirror) plane.rotation.x = -Math.PI / 2;
   const capture = plane.onBeforeRender;
+  const lastView = new T.Matrix4(),
+    lastProjection = new T.Matrix4();
   plane.onBeforeRender = function (renderer, scene, camera, ...rest) {
     if (renderer.getRenderTarget()) return;
+    // Ripples change sample coordinates, but the reflected deck is static.
+    if (
+      water &&
+      lastView.equals(camera.matrixWorld) &&
+      lastProjection.equals(camera.projectionMatrix) &&
+      !plane.forceUpdate
+    )
+      return;
+    lastView.copy(camera.matrixWorld);
+    lastProjection.copy(camera.projectionMatrix);
     // Exclude the other reflection surfaces from this camera's pass.
     this.getReflectionCamera(camera).layers.set(0);
     capture.call(this, renderer, scene, camera, ...rest);
   };
   plane.layers.set(1);
   group.add(plane);
+  plane.material.uniforms.phase.refresh = () => {
+    plane.forceUpdate = true;
+  };
   return plane.material.uniforms.phase;
 }
