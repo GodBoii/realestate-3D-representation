@@ -54,6 +54,7 @@ export function propertyTour(renderer, city, sky, textures) {
     canvas = renderer.domElement;
   const cam = new T.PerspectiveCamera(71, 1, 0.035, 100),
     outside = new T.PerspectiveCamera(71, 1, 0.12, 7200);
+  cam.layers.enable(1);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let building,
     level,
@@ -82,6 +83,7 @@ export function propertyTour(renderer, city, sky, textures) {
     if (!fit) return;
     const materials = new Set();
     fit.scene.traverse((o) => {
+      if (o.isReflector) o.dispose();
       o.geometry?.dispose();
       if (o.material) materials.add(o.material);
       o.shadow?.dispose();
@@ -94,11 +96,22 @@ export function propertyTour(renderer, city, sky, textures) {
     night = n;
     if (!fit) return;
     const { scene, lamps, outdoor } = fit;
-    scene.environmentIntensity = 0.42 + d * 0.42 - n * 0.31;
+    if (fit.water) {
+      fit.water.uniforms.day.value = d;
+      fit.water.uniforms.night.value = n;
+    }
+    scene.environmentIntensity = 0.56 + d * 0.46 - n * 0.44;
+    lights.sky.color
+      .set(0xffefda)
+      .lerp(new T.Color(0xddeeff), d)
+      .lerp(new T.Color(0x98baff), n);
     lights.sky.intensity = 1.55 + 0.76 * d - 1.21 * n;
     lights.sun.intensity = (outdoor ? 2.18 : 1.48) + d * 1.18 - n * 1.32;
-    lights.sun.position.set(-7 + d * 14, 9 + d * 4, -6);
-    lights.sun.color.set(n > 0.5 ? 0x9fb6ff : d > 0.5 ? 0xfff0d8 : 0xffc582);
+    lights.sun.position.set(-6 + d * 14, 4 + d * 7, -12);
+    lights.sun.color
+      .set(0xffbd83)
+      .lerp(new T.Color(0xfff6e5), d)
+      .lerp(new T.Color(0x9fb6ff), n);
     lamps.forEach((l) => (l.intensity = 4.3 + n * 4 - d * 3.4));
     fit.glow.emissiveIntensity = 1.1 + n * 1.6 - d * 0.87;
     lights.sun.shadow.needsUpdate = true;
@@ -107,7 +120,7 @@ export function propertyTour(renderer, city, sky, textures) {
   function floor(n, animate = true) {
     dispose();
     level = n;
-    fit = fitOut(building, n, textures);
+    fit = fitOut(building, n, textures, sky);
     fit.scene.environment = sky;
     const sun = new T.DirectionalLight(),
       ambient = new T.HemisphereLight(0xfff9ef, 0xe8cdbb);
@@ -267,6 +280,15 @@ export function propertyTour(renderer, city, sky, textures) {
       p.z += dz * f;
       if (d < 0.02 && (path.length > 1 || Math.cos(target.yaw - yaw) > 0.999))
         path.shift();
+      dirty = true;
+    }
+    if (
+      fit.water &&
+      !plan &&
+      !reduced.matches &&
+      now - fit.water.uniforms.time.value * 1000 > 50
+    ) {
+      fit.water.uniforms.time.value = now / 1000;
       dirty = true;
     }
     if (dirty || opening !== null) {
