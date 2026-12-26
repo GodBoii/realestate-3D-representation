@@ -1,3 +1,5 @@
+import { reflection } from "./reflections.js";
+import { poolWater } from "./shared-floor.js";
 import * as T from "three";
 import { workshop } from "./joinery.js";
 
@@ -16,7 +18,7 @@ export const featured = {
   haven: 18,
 };
 
-export function fitOut(b, level, textures) {
+export function fitOut(b, level, textures, sky) {
   const { id } = b,
     kit = workshop(id, textures);
   const {
@@ -134,20 +136,25 @@ export function fitOut(b, level, textures) {
     for (const k of [-1, 1])
       glass(k * X, 0, 12, Math.PI / 2, outdoor ? 1.08 : 3.3);
   }
+  let water;
+  if (!pool && !bridge)
+    reflection(shell, "floor", width - 0.04, 11.96, 0, 0.003, 0);
+  if (bridge) reflection(shell, "floor", 23.93, 3.53, 0, 0.003, 0);
   if (pool) {
-    const aqua = kit.mat(0x099bb8, null, 0.26);
-    aqua.envMapIntensity = 0.24;
-    aqua.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
- vec2 ripple=vViewPosition.xy;normal=normalize(normal+vec3(.035*sin(ripple.y*41.+sin(ripple.x*8.)),.04*cos(ripple.x*24.+ripple.y*31.),0.));`,
-      );
-    };
-    aqua.emissive.setHex(0x07525c);
+    water = poolWater(sky, -0.05);
+    water.uniforms.time = reflection(
+      shell,
+      "water",
+      10.84,
+      4.99,
+      0,
+      0.221,
+      -2.48,
+      true,
+    );
     for (const [r, h, m] of [
       [1, 0.2, stone],
-      [0.96, 0.216, aqua],
+      [0.96, 0.216, water],
     ]) {
       const oval = new T.CylinderGeometry(1, 1, h, 96);
       oval.scale(5.65 * r, 1, 2.6 * r);
@@ -170,14 +177,7 @@ export function fitOut(b, level, textures) {
         box(accent, x + a * 0.63, 0.85, 4.17, 1.12, 0.51, 0.3, 0.13);
       plant(k * 7.55, -2.7, 1.9);
       round(wood, k * 7.55, 2, -2.7, 0.13, 4, 0.25);
-      for (let j = 0; j < 15; j++) {
-        const g = new T.SphereGeometry(1, 10, 6);
-        g.scale(0.23, 0.075, 1.46);
-        g.translate(0, 0, 1.26);
-        g.rotateX(0.2 + (j % 4) * 0.13);
-        g.rotateY(j * 2.4);
-        part(kit.mat(j % 2 ? 0x526d30 : 0x657e37), g, k * 7.55, 4, -2.7);
-      }
+      shrubs.palm(k * 7.55, 4, -2.7);
     }
     room("Infinity pool", -2.85, 4.8, 1.2, -2);
     room("Cabana", 3.6, 1.12, 5.6, 3.6);
@@ -217,9 +217,10 @@ export function fitOut(b, level, textures) {
           Math.PI / 4,
         );
     round(stone, 0, 0.26, -0.7, 1.28, 0.5);
-    round(wood, 0, 1.96, -0.7, 0.12, 3, 0.24);
+
     block(0, -0.7, 2.65, 2.65);
-    shrubs.shrub(0, 2.48, -0.7, 2.1, 2.25, 1350);
+    shrubs.tree(0, 0.48, -0.7, 3.95, 2.46);
+    shrubs.shrub(0, 0.51, -0.7, 0.69, 1.15, 68);
     room("Courtyard", 2.4, 5.3, -0.4, -1);
     room("Dining arcade", -3, 1.4, -6, -1);
     room("Lantern terrace", 3, -3, 6, 0);
@@ -253,6 +254,9 @@ export function fitOut(b, level, textures) {
     room("Private dining", 5.3, 1.4, 8, 3);
   } else if (open) {
     const w = X * 0.58;
+    if (outdoor && id === "canopy") {
+      for (const k of [-1, 1]) shrubs.tree(5 * k, 0.7, -5.1, 2.85, 1.47);
+    }
     if (outdoor) {
       for (let i = -7; i <= 7; i += 2) plant(i, -5.1, 1.25);
       for (let i = -7; i <= 7; i += 0.35)
@@ -366,5 +370,5 @@ export function fitOut(b, level, textures) {
         z > c - padding &&
         z < d + padding,
     );
-  return { ...kit, rooms, width, clear, outdoor, bridge };
+  return { ...kit, rooms, width, clear, outdoor, bridge, water };
 }
