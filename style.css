@@ -100,7 +100,14 @@ main {
   transform: scale(1.8);
   cursor: move;
 }
-[data-mode="film"] .photo {
+.exterior video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% center;
+  pointer-events: none;
+}
+[data-mode="film"] .photo:not(.exterior) {
   animation: ken 7s linear both;
 }
 @keyframes ken {
@@ -1234,16 +1241,11 @@ body.preparing #media {
 body.preparing #model {
   opacity: 0;
 }
-body.preparing .photo img,
-.handover img {
+body.preparing .photo img {
   object-position: 60% 14%;
 }
-.handover {
-  pointer-events: none;
-}
 @media (max-width: 740px), (max-aspect-ratio: 1/1) {
-  body.preparing .photo img,
-  .handover img {
+  body.preparing .photo img {
     object-position: 64% 15%;
   }
 }
@@ -1344,7 +1346,18 @@ dialog:has(.location-shot) {
   }
 }
 
-@media (min-width: 900px) and (min-aspect-ratio: 1.1) {
+@media (min-width: 741px) and (max-width: 1260px) and (min-aspect-ratio: 1.01) {
+  [data-mode="walk"] #time {
+    display: flex;
+  }
+  [data-mode="walk"] .walkbar {
+    bottom: calc(4.7vh + 64px);
+  }
+  [data-mode="walk"] .walkhint {
+    bottom: calc(4.7vh + 145px);
+  }
+}
+@media (min-width: 1261px) and (min-aspect-ratio: 1.1) {
   [data-mode="walk"] #time {
     display: flex;
     bottom: 0;
