@@ -1,11 +1,11 @@
 import * as T from "three";
-export function streets(base, roads, textures, groves) {
+export function streets(base, roads, textures, groves, curbs) {
   const lanes = [],
     laneUV = [],
     moving = [],
     lights = [],
     colors = [],
-    trees = [...groves];
+    trees = groves;
   let seed = 7182;
   function random() {
     seed = (seed * 16807) % 2147483647;
@@ -13,15 +13,103 @@ export function streets(base, roads, textures, groves) {
   }
   const items = [],
     mat = new T.MeshStandardMaterial({ roughness: 0.85, transparent: true });
-  function box(x, y, z, w, h, d, angle, color) {
-    items.push([x, y, z, w, h, d, angle, color]);
+  function box(x, y, z, w, h, d, angle, color, slope = 0) {
+    items.push([x, y, z, w, h, d * Math.hypot(1, slope), angle, color, slope]);
   }
-  const paint = 0xe8dcc2;
+  const paint = 0xe8dcc2,
+    street = -6.79;
+  // Follow the outside of the merged street footprint, never across a side street.
+  for (const line of curbs)
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1],
+        [u, v] = line[i];
+      const length = Math.hypot(u - x, v - z);
+      box(
+        (x + u) / 2,
+        street + 0.045,
+        (z + v) / 2,
+        0.25,
+        0.15,
+        length + 0.08,
+        Math.atan2(u - x, v - z),
+        0xa8a193,
+      );
+    }
+  const degree = new Map();
+  const key = ([x, z]) => x + "," + z;
+  for (const [, , path] of roads)
+    path.forEach((p, i) => {
+      const k = key(p);
+      degree.set(
+        k,
+        (degree.get(k) ?? 0) + (i === 0 || i === path.length - 1 ? 1 : 2),
+      );
+    });
+  // Index just the segments that could obstruct a bridge pier.
+  const cells = new Map();
+  const cell = (x) => Math.floor(x / 60);
+  for (const [width, level, path] of roads) {
+    if (level < 0) continue;
+    const clearance = width / 2 + 1.8;
+    for (let j = 1; j < path.length; j++) {
+      const [x, z] = path[j - 1],
+        [u, v] = path[j];
+      const segment = { x, z, dx: u - x, dz: v - z, level, clearance };
+      for (
+        let a = cell(Math.min(x, u) - clearance);
+        a <= cell(Math.max(x, u) + clearance);
+        a++
+      ) {
+        for (
+          let b = cell(Math.min(z, v) - clearance);
+          b <= cell(Math.max(z, v) + clearance);
+          b++
+        ) {
+          const id = a + "," + b;
+          if (!cells.has(id)) cells.set(id, []);
+          cells.get(id).push(segment);
+        }
+      }
+    }
+  }
+  function blocksPier([px, , pz], layer) {
+    const nearby = cells.get(cell(px) + "," + cell(pz));
+    return nearby?.some(({ x, z, dx, dz, level, clearance }) => {
+      if (level >= layer) return false;
+      const t = T.MathUtils.clamp(
+        ((px - x) * dx + (pz - z) * dz) / (dx * dx + dz * dz),
+        0,
+        1,
+      );
+      return (px - x - t * dx) ** 2 + (pz - z - t * dz) ** 2 < clearance ** 2;
+    });
+  }
+  const caps = new Set();
+  function cap(x, y, z, r) {
+    const id = [x, y, z, r].join(",");
+    if (caps.has(id)) return;
+    caps.add(id);
+    for (let j = 0; j < 16; j++) {
+      const a = (j * Math.PI) / 8,
+        b = a + Math.PI / 8;
+      lanes.push(
+        x,
+        y,
+        z,
+        x + r * Math.cos(b),
+        y,
+        z + r * Math.sin(b),
+        x + r * Math.cos(a),
+        y,
+        z + r * Math.sin(a),
+      );
+      laneUV.push(0, 0, r, 0, 0, r, 0, 0, r);
+    }
+  }
   for (const [width, layer, path] of roads) {
     let travelled = 0,
       pier = 15,
       lamp = 10,
-      sapling = 5 + random() * 7,
       car = 6 + random() * 30;
     const half = width / 2;
     const lengthTotal = path
@@ -35,21 +123,55 @@ export function streets(base, roads, textures, groves) {
       lengthTotal > 82 &&
       path.some(([x, z]) => Math.hypot(x, z) < 790);
     const route = [];
-    const roadY = layer ? -1 + 5 * (layer - 1) : -6.87 + width * 0.006;
+    if (layer < 0) {
+      // Keep underground carriageways below the terrain and mark both mouths.
+      for (const end of [0, path.length - 1]) {
+        const [x, z] = path[end],
+          [u, v] = path[end === 0 ? 1 : end - 1];
+        const a = Math.atan2(u - x, v - z);
+        const portal = (s, t, h, w, height, d, col) =>
+          box(
+            x + s * Math.sin(a) + t * Math.cos(a),
+            street + h,
+            z + s * Math.cos(a) - t * Math.sin(a),
+            w,
+            height,
+            d,
+            a,
+            col,
+          );
+        portal(3.2, 4.85, 0, width + 1.2, 0.58, 7.4, 0x948e83);
+        portal(6.5, 2.21, 0, width, 4.65, 0.2, 0x15161a);
+        for (const sign of [-1, 1]) {
+          portal(3.2, 2.24, sign * (half + 0.23), 0.54, 4.66, 7.4, 0x867f76);
+          portal(0.05, 4.46, sign * half * 0.65, 0.52, 0.09, 0.31, 0xffdda6);
+        }
+      }
+    }
     for (let i = 1; i < path.length; i++) {
-      const [x, z] = path[i - 1],
-        [u, v] = path[i];
+      const [x, z, roadY = street] = path[i - 1],
+        [u, v, endY = street] = path[i];
       const length = Math.hypot(u - x, v - z);
-      if (length < 0.1) continue;
+      if (length < 0.001) continue;
+      const slope = (endY - roadY) / length;
       const dx = (u - x) / length,
         dz = (v - z) / length;
       const angle = Math.atan2(dx, dz);
       const point = (s, t, h = 0) => [
         x + s * dx - t * dz,
-        roadY + h,
+        roadY + h + s * slope,
         z + s * dz + t * dx,
       ];
       const near = Math.hypot(x, z) < 650;
+      // Cap bends and shared nodes to fill the outer wedges of adjacent strips.
+      if (i === 1 || degree.get(key(path[i - 1])) > 2 || !layer)
+        cap(x, roadY, z, half);
+      if (i === path.length - 1) cap(u, endY, v, half);
+      if (layer && i > 1) {
+        const [px, pz] = path[i - 2];
+        const before = Math.atan2(x - px, z - pz);
+        if (Math.abs(Math.sin(before - angle)) > 0.035) cap(x, roadY, z, half);
+      }
       const a = point(-0.15, -half),
         b = point(-0.15, half),
         c = point(length + 0.15, -half),
@@ -71,34 +193,12 @@ export function streets(base, roads, textures, groves) {
           dx,
           dz,
           angle,
+          roadY,
+          slope,
           start: travelled,
           end: travelled + length,
         });
-      if (!layer && width >= 4.8)
-        for (; sapling < travelled + length; sapling += 8 + random() * 12) {
-          const side = random() < 0.54 ? -1 : 1;
-          const [tx, ty, tz] = point(
-            sapling - travelled,
-            side * (half + 1.7 + random() * 1.7),
-          );
-          if (Math.abs(tx) < 26 && Math.abs(tz) < 20) continue;
-          trees.push([
-            tx,
-            ty - 0.22,
-            tz,
-            6.2 + random() * 6.8,
-            random() * Math.PI,
-          ]);
-          if (width > 7 && random() > 0.38)
-            trees.push([
-              tx + dx * 4,
-              ty - 0.22,
-              tz + dz * 4,
-              4 + random() * 5,
-              random() * Math.PI,
-            ]);
-        }
-      if (layer) {
+      if (layer > 0) {
         box(
           ...point(length / 2, 0, -0.65),
           width,
@@ -106,16 +206,18 @@ export function streets(base, roads, textures, groves) {
           length + 0.4,
           angle,
           0x888580,
+          slope,
         );
         for (; pier < travelled + length; pier += 38) {
           const pos = point(pier - travelled, 0);
-          if (Math.abs(pos[2] + 2825) < 260) continue;
+          if (Math.abs(pos[2] + 2825) < 260 || pos[1] < -4.9) continue;
+          if (blocksPier(pos, layer)) continue;
           box(
             pos[0],
-            (roadY - 9) / 2,
+            (pos[1] - 9) / 2,
             pos[2],
             2.5,
-            roadY + 7,
+            pos[1] + 7,
             2.2,
             angle,
             0xaba698,
@@ -130,34 +232,56 @@ export function streets(base, roads, textures, groves) {
           );
         }
       }
-      if (layer || near) {
-        for (const side of [-1, 1]) {
-          box(
-            ...point(length / 2, half * side, layer ? 0.32 : 0.07),
-            0.33,
-            layer ? 0.75 : 0.18,
-            length + 0.3,
-            angle,
-            0xb6ae9d,
-          );
-          if (width >= 7)
-            box(
-              ...point(length / 2, (half - 0.55) * side, 0.025),
-              0.14,
-              0.03,
-              length,
-              angle,
-              paint,
-            );
-        }
-        if (width >= 6)
-          for (let j = (9 - (travelled % 9)) % 9; j < length; j += 9) {
-            const len = Math.min(3, length - j);
-            box(...point(j + len / 2, 0, 0.03), 0.14, 0.035, len, angle, paint);
+      if (layer >= 0 && (layer || near)) {
+        const left = degree.get(key(path[i - 1])) > 2 ? half + 1 : 0;
+        const right = degree.get(key(path[i])) > 2 ? half + 1 : 0;
+        const span = length - left - right;
+        if (span > 0) {
+          for (const side of [-1, 1]) {
+            if (layer)
+              box(
+                ...point(left + span / 2, half * side, 0.32),
+                0.33,
+                0.75,
+                span + 0.25,
+                angle,
+                0xb6ae9d,
+                slope,
+              );
+            if (width >= 7)
+              box(
+                ...point(left + span / 2, (half - 0.55) * side, 0.025),
+                0.14,
+                0.03,
+                span,
+                angle,
+                paint,
+                slope,
+              );
           }
+          if (width >= 6)
+            for (
+              let j = (9 - (travelled % 9)) % 9;
+              j < length - right;
+              j += 9
+            ) {
+              const len = Math.min(3, length - j - right);
+              if (j >= left)
+                box(
+                  ...point(j + len / 2, 0, 0.03),
+                  0.14,
+                  0.035,
+                  len,
+                  angle,
+                  paint,
+                  slope,
+                );
+            }
+        }
       }
       if (width >= 6) {
         for (; lamp < travelled + length; lamp += 30) {
+          if (layer < 0) continue;
           const loc = lamp - travelled;
           const side = half - 0.12;
           if (near || layer) {
@@ -184,7 +308,6 @@ export function streets(base, roads, textures, groves) {
               side,
               offset: car,
               width,
-              roadY,
               speed: side * (width > 8 ? 10 : 6.5),
               paint: [0xe2e2db, 0x333944, 0xa9b4c2, 0x6a2e20, 0xc8c6be][
                 Math.floor(random() * 5)
@@ -243,9 +366,9 @@ export function streets(base, roads, textures, groves) {
   }
   const detail = new T.InstancedMesh(new T.BoxGeometry(), mat, items.length);
   const transform = new T.Object3D();
-  items.forEach(([x, y, z, w, h, d, angle, color], i) => {
+  items.forEach(([x, y, z, w, h, d, angle, color, slope], i) => {
     transform.position.set(x, y, z);
-    transform.rotation.y = angle;
+    transform.rotation.set(-Math.atan(slope), angle, 0, "YXZ");
     transform.scale.set(w, h, d);
     transform.updateMatrix();
     detail.setMatrixAt(i, transform.matrix);
@@ -413,50 +536,48 @@ function traffic(base, cars) {
     );
   });
   function update(time) {
-    cars.forEach(
-      ({ route, lengthTotal, side, offset, width, roadY, speed }, i) => {
-        const distance = T.MathUtils.euclideanModulo(
-          offset + time * speed,
-          lengthTotal,
+    cars.forEach(({ route, lengthTotal, side, offset, width, speed }, i) => {
+      const distance = T.MathUtils.euclideanModulo(
+        offset + time * speed,
+        lengthTotal,
+      );
+      const seg = route.find((r) => r.end >= distance) ?? route.at(-1);
+      const along = distance - seg.start;
+      const { dx, dz } = seg;
+      const x = seg.x + along * dx - side * width * 0.23 * dz,
+        z = seg.z + along * dz + side * width * 0.23 * dx;
+      const size = T.MathUtils.smoothstep(
+        Math.min(distance, lengthTotal - distance),
+        0,
+        5,
+      );
+      temp.rotation.set(-Math.atan(seg.slope), seg.angle, 0, "YXZ");
+      function part(mesh, j, lateral, up, forward, w, h, d) {
+        temp.position.set(
+          x + size * (lateral * dz + forward * dx),
+          seg.roadY + seg.slope * (along + forward * size) + up * size,
+          z + size * (forward * dz - lateral * dx),
         );
-        const seg = route.find((r) => r.end >= distance) ?? route.at(-1);
-        const along = distance - seg.start;
-        const { dx, dz } = seg;
-        const x = seg.x + along * dx - side * width * 0.23 * dz,
-          z = seg.z + along * dz + side * width * 0.23 * dx;
-        const size = T.MathUtils.smoothstep(
-          Math.min(distance, lengthTotal - distance),
-          0,
-          5,
+        temp.scale.set(w * size, h * size, d * size);
+        temp.updateMatrix();
+        mesh.setMatrixAt(i * 4 + j, temp.matrix);
+      }
+      part(parts, 0, 0, 0.61, 0, 1.76, 0.78, 4.18);
+      part(parts, 1, 0, 1.18, -side * 0.18, 1.56, 0.48, 2.46);
+      part(parts, 2, 0, 1.44, -side * 0.22, 1.49, 0.08, 2.18);
+      part(parts, 3, 0, 0.18, 0, 1.66, 0.34, 3.21);
+      for (let j = 0; j < 4; j++)
+        part(
+          lamps,
+          j,
+          j % 2 ? 0.58 : -0.58,
+          0.71,
+          side * (j < 2 ? 2.11 : -2.11),
+          0.41,
+          0.15,
+          0.085,
         );
-        temp.rotation.y = seg.angle;
-        function part(mesh, j, lateral, up, forward, w, h, d) {
-          temp.position.set(
-            x + size * (lateral * dz + forward * dx),
-            roadY + up * size,
-            z + size * (forward * dz - lateral * dx),
-          );
-          temp.scale.set(w * size, h * size, d * size);
-          temp.updateMatrix();
-          mesh.setMatrixAt(i * 4 + j, temp.matrix);
-        }
-        part(parts, 0, 0, 0.61, 0, 1.76, 0.78, 4.18);
-        part(parts, 1, 0, 1.18, -side * 0.18, 1.56, 0.48, 2.46);
-        part(parts, 2, 0, 1.44, -side * 0.22, 1.49, 0.08, 2.18);
-        part(parts, 3, 0, 0.18, 0, 1.66, 0.34, 3.21);
-        for (let j = 0; j < 4; j++)
-          part(
-            lamps,
-            j,
-            j % 2 ? 0.58 : -0.58,
-            0.71,
-            side * (j < 2 ? 2.11 : -2.11),
-            0.41,
-            0.15,
-            0.085,
-          );
-      },
-    );
+    });
     parts.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
   }
   update(0);
