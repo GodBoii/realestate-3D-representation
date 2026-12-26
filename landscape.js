@@ -218,7 +218,7 @@ export function landscape(tower, textures, shrubs) {
 }
 
 // Folded leaf blades with a raised midrib and tips that bend under their weight.
-function foliage(seed) {
+export function foliage(seed) {
   const positions = [],
     colors = [];
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
