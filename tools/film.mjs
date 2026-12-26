@@ -15,6 +15,8 @@ try {
     viewport: { width: 2304, height: 1296 },
     reducedMotion: "reduce",
   });
+  // Do not let a Vite hot reload replace the scene during a frame sequence.
+  await p.routeWebSocket(/^ws:\/\/localhost:5188\//, () => {});
   const errors = [];
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 800));
