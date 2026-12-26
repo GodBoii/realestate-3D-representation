@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Aurelia — Worli, Mumbai | Explore in 3D</title>
+    <meta name="theme-color" content="#151921" />
+    <link rel="preload" href="/t1.webp" as="image" />
+    <link rel="icon" href="/mark.svg" />
+  </head>
+  <body>
+    <div id="scene">
+      <div id="media"></div>
+      <div id="model"></div>
+      <div id="map"></div>
+    </div>
+    <div id="shade"></div>
+    <header>
+      <button class="brand" data-go="home">
+        <img src="/mark.svg" alt="" />AURELIA
+      </button>
+      <nav>
+        <button data-go="home">Overview</button
+        ><button data-go="tower">Residences</button
+        ><button data-go="amenities">Amenities</button
+        ><button data-go="map">Location</button>
+      </nav>
+      <div class="actions">
+        <button class="enquire ghost" data-go="contact">
+          Enquire <i data-lucide="arrow-up-right"></i></button
+        ><button class="menu circle" aria-label="Menu" data-go="menu">
+          <i data-lucide="menu"></i>
+        </button>
+      </div>
+    </header>
+    <main></main>
+    <a
+      class="geo-credit"
+      href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9"
+      target="_blank"
+      rel="noopener"
+      >Esri · Vantor · Earthstar Geographics · GIS User Community</a
+    >
+    <footer>
+      <button class="city ghost" data-go="map">
+        <i data-lucide="map"></i><span>3D city map</span>
+      </button>
+      <div id="time" class="glass">
+        <button aria-label="Daylight" data-go="day">
+          <i data-lucide="sun"></i></button
+        ><input
+          type="range"
+          min="0"
+          max="100"
+          value="60"
+          aria-label="Time of day"
+        /><button aria-label="Night" data-go="night">
+          <i data-lucide="moon"></i></button
+        ><button id="clock" data-go="sunset" title="Reset to sunset">
+          6:30 PM
+        </button>
+      </div>
+      <div class="tools">
+        <button
+          class="circle ghost"
+          data-go="sound"
+          aria-label="Ocean sound"
+          aria-pressed="false"
+        >
+          <i data-lucide="audio-lines"></i></button
+        ><button class="circle ghost" data-go="full" aria-label="Fullscreen">
+          <i data-lucide="maximize"></i>
+        </button>
+      </div>
+    </footer>
+    <dialog>
+      <button class="circle close ghost" data-go="close" aria-label="Close">
+        <i data-lucide="x"></i>
+      </button>
+      <section></section>
+    </dialog>
+    <div id="status" role="status"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
