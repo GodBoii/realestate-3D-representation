@@ -33,8 +33,8 @@ session = requests.Session()
 url = session.get("https://tiles.openfreemap.org/planet", timeout=30).json()["tiles"][0]
 
 
-def refine(x, y):
-    path = root / "city" / f"{x}-{y}.pbf"
+def refine(x, y, directory=root / "city"):
+    path = directory / f"{x}-{y}.pbf"
     if not path.exists():
         return
     doc = mvt.decode(path.read_bytes())
@@ -168,7 +168,7 @@ def refine(x, y):
                     "stripe", segment.buffer(0.13 * unit, cap_style="flat"), b=6, h=6.08
                 )
         emit("shadow", translate(deck, -3 * unit, 2 * unit), h=9)
-    if not layers["mass"]:
+    if not any(layers.values()):
         return
     data = mvt.encode(
         [{"name": k, "features": v} for k, v in layers.items() if v],
@@ -178,12 +178,13 @@ def refine(x, y):
     print(path.name, len(mapped), len(layers["mass"]), len(layers["deck"]), flush=True)
 
 
-for x, y in sorted(
-    {
-        (int(a) + i, int(b) + j)
-        for a, b in (tile(*pt) for pt in destinations)
-        for i in range(-1, 2)
-        for j in range(-1, 2)
-    }
-):
-    refine(x, y)
+if __name__ == "__main__":
+    for x, y in sorted(
+        {
+            (int(a) + i, int(b) + j)
+            for a, b in (tile(*pt) for pt in destinations)
+            for i in range(-1, 2)
+            for j in range(-1, 2)
+        }
+    ):
+        refine(x, y)
