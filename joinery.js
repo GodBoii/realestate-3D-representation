@@ -1,3 +1,6 @@
+import { upholstery } from "./upholstery.js";
+import { weave } from "./finishes.js";
+import { reflection } from "./reflections.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -40,11 +43,12 @@ export function workshop(id, textures) {
   gold.metalness = 0.68;
   glow.emissive.set(0xffbd69);
   const shrubs = planting(53);
+  for (const m of [linen, rug, accent]) weave(m);
   const shade = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v;void main(){float a=length(max(abs(v-.5)-.27,0.));gl_FragColor=vec4(.055,.026,.01,.4*(1.-smoothstep(.0,.235,a)));}`,
+    fragmentShader: `varying vec2 v;void main(){float a=length(max(abs(v-.5)-.27,0.));gl_FragColor=vec4(.055,.026,.01,.25*(1.-smoothstep(.0,.235,a)));}`,
   });
   function part(m, g, x, y, z, angle = 0, roof = false) {
     const mesh = new T.Mesh(g, m);
@@ -87,17 +91,22 @@ export function workshop(id, textures) {
         -Math.PI / 2,
       ),
       x,
-      0.019,
+      0.031,
       z,
     );
   }
-  function light(x, z, h = 2.15) {
-    round(gold, x, (3.3 + h) / 2, z, 0.015, 3.3 - h);
-    round(gold, x, h, z, 0.12, 0.22, 0.24);
-    round(glow, x, h - 0.115, z, 0.212, 0.024);
-    if (lamps.length < 5) {
+  function light(x, z, h = 2.15, bedside = false) {
+    if (!bedside) {
+      round(gold, x, (3.3 + h) / 2, z, 0.015, 3.3 - h);
+      round(gold, x, h, z, 0.12, 0.22, 0.24);
+      round(glow, x, h - 0.115, z, 0.212, 0.024);
+      round(gold, x, 3.275, z, 0.086, 0.05);
+      round(dark, x, h - 0.1, z, 0.245, 0.012);
+    }
+    if (lamps.length < 6) {
       const lamp = new T.PointLight(0xffca89, 3.2, 5);
-      lamp.position.set(x, h - 0.2, z);
+      lamp.position.set(x, h - (bedside ? 0 : 0.2), z + (bedside ? 0.28 : 0));
+      lamp.userData.power = bedside ? 0.44 : 1;
       scene.add(lamp);
       lamps.push(lamp);
     }
@@ -114,27 +123,22 @@ export function workshop(id, textures) {
       box(wood, x - w / 2 + i, h / 2, z, 0.065, h, 0.085);
     for (const y of [0.12, h - 0.12]) box(wood, x, y, z, w, 0.06, 0.09);
   }
-  function sofa(x, z, w = 3) {
-    block(x, z, w, 1);
-    box(wood, x, 0.23, z, w, 0.34, 1, 0.065);
-    box(accent, x, 0.64, z - 0.43, w, 0.72, 0.24, 0.1);
-    for (const k of [-1, 1]) {
-      box(accent, x + k * w * 0.24, 0.48, z + 0.04, w * 0.47, 0.25, 0.85, 0.11);
-      box(linen, x + k * w * 0.23, 0.78, z - 0.23, w * 0.44, 0.53, 0.26, 0.12);
-      box(accent, x + k * (w / 2 - 0.12), 0.56, z, 0.23, 0.55, 1, 0.09);
-      box(
-        accent,
-        x + k * (w / 2 - 0.58),
-        0.79,
-        z,
-        0.46,
-        0.46,
-        0.25,
-        0.11,
-        k * 0.25,
-      );
-    }
-  }
+  const { sofa, bed } = upholstery({
+    id,
+    part,
+    box,
+    round,
+    mat,
+    wood,
+    accent,
+    linen,
+    rug,
+    gold,
+    dark,
+    glow,
+    block,
+    light,
+  });
   function lounge(x, z) {
     box(rug, x, 0.015, z + 0.9, 4, 0.024, 2.65);
     sofa(x, z);
@@ -145,35 +149,6 @@ export function workshop(id, textures) {
     round(gold, x + 0.25, 0.6, z + 1.5, 0.07, 0.22, 0.11);
     plant(x - 2, z);
     light(x + 1.69, z + 0.3, 1.76);
-  }
-  function bed(x, z) {
-    const low = id === "haven" ? 0.13 : 0.27;
-    block(x, z, 2.5, 2.38);
-    box(rug, x, 0.014, z + 0.54, 3.85, 0.022, 2.92);
-    box(wood, x, low / 2, z, 2.5, low, 2.38, 0.055);
-    box(wood, x, 0.71, z - 1.18, 4.2, 1.42, 0.15, 0.03);
-    box(accent, x, 0.8, z - 1.08, 2.37, 1, 0.11, 0.05);
-    box(linen, x, low + 0.21, z, 2.15, 0.42, 2.19, 0.11);
-    box(linen, x, low + 0.45, z + 0.36, 2.24, 0.24, 1.59, 0.11);
-    box(accent, x, low + 0.58, z + 0.8, 2.28, 0.055, 0.57, 0.025);
-    for (const k of [-1, 1]) {
-      for (let i = 0; i < 2; i++)
-        box(
-          i === 1 ? linen : rug,
-          x + k * 0.52,
-          low + 0.54 + i * 0.115,
-          z - 0.76 + 0.14 * i,
-          0.96,
-          0.22,
-          0.51,
-          0.105,
-          k * 0.06,
-        );
-      box(wood, x + k * 1.72, 0.32, z - 0.81, 0.7, 0.59, 0.62, 0.035);
-      round(gold, x + k * 1.72, 0.78, z - 0.81, 0.08, 0.34, 0.16);
-      round(glow, x + k * 1.72, 1.06, z - 0.81, 0.17, 0.34, 0.24);
-      light(x + k * 1.72, z - 0.81, 1.72);
-    }
   }
   function chair(x, z, angle, office = false) {
     const m = office ? accent : wood;
@@ -191,11 +166,50 @@ export function workshop(id, textures) {
     );
     if (office) {
       round(gold, x, 0.25, z, 0.045, 0.48);
-      round(dark, x, 0.04, z, 0.31, 0.06);
-    } else
+      for (let j = 0; j < 5; j++) {
+        const a = j * Math.PI * 0.4;
+        box(
+          dark,
+          x + 0.14 * Math.sin(a),
+          0.104,
+          z + 0.14 * Math.cos(a),
+          0.042,
+          0.044,
+          0.32,
+          0.012,
+          a,
+        );
+        round(
+          dark,
+          x + 0.284 * Math.sin(a),
+          0.045,
+          z + 0.284 * Math.cos(a),
+          0.046,
+          0.09,
+        );
+      }
+      for (const k of [-1, 1]) {
+        box(gold, x + k * 0.29, 0.59, z, 0.027, 0.245, 0.027);
+        box(dark, x + k * 0.29, 0.715, z, 0.068, 0.045, 0.39, 0.018);
+      }
+      for (let j = 0; j < 5; j++)
+        box(
+          accent,
+          x - Math.sin(angle) * 0.001 + 0.19 * Math.sin(angle),
+          0.603 + j * 0.107,
+          z + 0.19 * Math.cos(angle),
+          0.49,
+          0.106,
+          0.069,
+          0.031,
+          angle,
+        );
+    } else {
+      box(linen, x, 0.557, z, 0.513, 0.078, 0.5, 0.035, angle);
       for (const a of [-0.19, 0.19])
         for (const b of [-0.19, 0.19])
           round(wood, x + a, 0.22, z + b, 0.027, 0.44);
+    }
   }
   function dining(x, z) {
     block(x, z, 2.16, 2.16);
@@ -216,12 +230,43 @@ export function workshop(id, textures) {
         0.16,
       );
     }
+    for (let j = 0; j < 4; j++) {
+      const a = (Math.PI * j) / 2;
+      for (const k of [-1, 1])
+        box(
+          gold,
+          x + 0.53 * Math.sin(a) + k * 0.205 * Math.cos(a),
+          0.825,
+          z + 0.53 * Math.cos(a) - k * 0.205 * Math.sin(a),
+          0.012,
+          0.012,
+          0.22,
+          0.005,
+          a,
+        );
+      box(
+        linen,
+        x + 0.55 * Math.sin(a),
+        0.856,
+        z + 0.55 * Math.cos(a),
+        0.086,
+        0.021,
+        0.205,
+        0.009,
+        a,
+      );
+    }
+    shrubs.shrub(x, 1.07, z, 0.34, 0.21, 18);
     round(accent, x, 0.96, z, 0.09, 0.31, 0.14);
     light(x, z, 2);
   }
   function board(x, z, count) {
     block(x, z, 3.65, count * 1.08 + 0.4);
     box(dark, x, 0.78, z, 1.94, 0.12, count * 1.08, 0.055);
+    reflection(shell, "floor", 1.87, count * 1.08 - 0.09, x, 0.842, z);
+    box(gold, x, 0.742, z, 1.95, 0.014, count * 1.08, 0.006);
+    for (const a of [-1, 1])
+      box(gold, x + a * 1.1, 2.99, z, 0.014, 0.62, 0.014);
     for (const k of [-1, 1]) {
       box(wood, x, 0.36, z + k * count * 0.35, 1.45, 0.72, 0.24);
       for (let i = 0; i < count; i++) {
@@ -229,7 +274,12 @@ export function workshop(id, textures) {
         chair(x + k * 1.39, b, (k * Math.PI) / 2, true);
         box(wood, x + k * 0.64, 0.849, b, 0.46, 0.017, 0.64, 0.008);
         box(linen, x + k * 0.64, 0.863, b, 0.29, 0.014, 0.4);
-        round(porcelain, x + k * 0.46, 0.91, b + 0.25, 0.06, 0.14);
+        round(porcelain, x + k * 0.46, 0.913, b + 0.25, 0.06, 0.14);
+        round(dark, x + k * 0.46, 0.985, b + 0.25, 0.052, 0.003);
+        box(gold, x + k * 0.64, 0.876, b + 0.167, 0.175, 0.012, 0.012, 0.005);
+        box(dark, x, 0.85, b, 0.176, 0.018, 0.35, 0.008);
+        for (let a = 0; a < 4; a++)
+          box(gold, x, 0.863, b + a * 0.038 - 0.06, 0.114, 0.007, 0.012);
       }
     }
     for (let i = 0; i < count; i++)
@@ -239,16 +289,58 @@ export function workshop(id, textures) {
     block(x, z, w, 0.82);
     box(wood, x, 0.51, z, w, 0.99, 0.8);
     box(stone, x, 1.04, z, w + 0.12, 0.09, 0.9, 0.03);
+    box(dark, x, 0.085, z, w + 0.025, 0.17, 0.82);
+    box(glow, x, 0.971, z + 0.407, w, 0.015, 0.018);
+    for (let j = 0; j < w - 0.05; j += 0.065)
+      box(wood, x - w / 2 + j + 0.03, 0.56, z + 0.42, 0.04, 0.78, 0.05);
     for (let a = -w / 2; a < w / 2; a += 0.49)
-      box(gold, x + a, 0.58, z + 0.41, 0.018, 0.79, 0.018);
+      box(gold, x + a, 0.58, z + 0.455, 0.018, 0.79, 0.018);
     for (let j = -1; j <= 1; j++)
       round(j ? dark : porcelain, x + j * 0.28, 1.21, z, 0.09, 0.24, 0.12);
+    for (let j = 0; j < 6; j++)
+      round(
+        j % 2 ? gold : porcelain,
+        x + w * 0.33,
+        1.1 + j * 0.036,
+        z,
+        0.174,
+        0.038,
+        0.12,
+      );
+    shrubs.shrub(x, 1.32, z, 0.42, 0.27, 22);
     light(x, z);
   }
   function tub(x, z) {
     block(x, z, 2.34, 1.2);
-    box(porcelain, x, 0.37, z, 2.34, 0.7, 1.2, 0.29);
-    box(mat(0x8bbfc1, null, 0.14), x, 0.722, z, 2.05, 0.012, 0.9, 0.006);
+    const rim = new T.LatheGeometry(
+      [
+        [0, 0.04],
+        [0.78, 0.04],
+        [0.91, 0.12],
+        [1, 0.62],
+        [1, 0.686],
+        [0.978, 0.713],
+        [0.927, 0.709],
+        [0.9, 0.681],
+        [0.84, 0.3],
+        [0, 0.25],
+      ].map((p) => new T.Vector2(...p)),
+      72,
+    );
+    rim.scale(1.17, 1, 0.6);
+    part(porcelain, rim, x, 0, z);
+    const bath = new T.CylinderGeometry(1, 1, 0.012, 64);
+    bath.scale(1.038, 1, 0.53);
+    part(mat(0x6faaa9, null, 0.12), bath, x, 0.591, z);
+    for (let i = 0; i < 3; i++) {
+      const a = x - 0.59 + i * 0.156;
+      round(i === 1 ? porcelain : dark, a, 0.785, z - 0.505, 0.062, 0.202);
+      round(gold, a, 0.91, z - 0.505, 0.031, 0.048);
+    }
+    box(wood, x - 0.445, 0.714, z - 0.49, 0.57, 0.046, 0.24, 0.017);
+    for (const u of [-1, 1])
+      box(linen, x + 0.52, 0.75, z + u * 0.24, 0.25, 0.085, 0.58, 0.038);
+
     round(gold, x + 0.88, 0.56, z - 0.63, 0.035, 1.12);
     box(gold, x + 0.88, 1.1, z - 0.48, 0.07, 0.065, 0.39, 0.03);
   }
