@@ -1,10 +1,11 @@
 import * as T from "three";
 // A camera-centred skydome keeps the horizon fixed while the orbit radius changes.
-export function atmosphere(scene, sky) {
+export function atmosphere(scene, sky, daylight) {
   const map = sky.clone();
   map.mapping = T.UVMapping;
   const uniforms = {
     map: { value: map },
+    daylight: { value: daylight },
     day: { value: 0 },
     night: { value: 0 },
     opacity: { value: 1 },
@@ -23,29 +24,27 @@ export function atmosphere(scene, sky) {
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
   }`,
       fragmentShader: `
-  uniform sampler2D map;
+  uniform sampler2D map,daylight;
   uniform float day,night,opacity;
   varying vec3 direction;
   void main(){
    vec3 p=normalize(direction);
-   vec2 uv=vec2(fract(atan(p.z,p.x)*.15915494+.49),asin(p.y)*.3183099+.5);
-   // Sample only cloud cover. The original panorama contains an unrelated skyline.
-   uv.y=.63+.32*max(p.y,0.);
-   vec3 clouds=texture2D(map,uv).rgb;
-   float haze=exp(-max(p.y,0.)*6.);
-   vec3 rgb=mix(vec3(.095,.136,.25),vec3(.89,.37,.185),haze);
-   float sun=max(0.,dot(p,normalize(vec3(-1.,.078,-.15))));
-   rgb+=vec3(1.,.48,.096)*(pow(sun,18.)*.46+pow(sun,125.)*.65)+vec3(2.,1.5,.72)*smoothstep(.9996,.99986,sun);
-   rgb+=clouds*.43;
-   rgb=mix(vec3(.12,.082,.085),rgb,smoothstep(-.031,.0,p.y));
-   float elevation=smoothstep(-.02,.49,p.y);
-   vec3 noon=mix(vec3(.67,.78,.93),vec3(.046,.27,.67),elevation);
-   vec3 dark=mix(vec3(.017,.028,.064),vec3(.001,.003,.014),elevation);
-   float sea=1.-smoothstep(-.09,.002,p.y);
-   noon=mix(noon,vec3(.06,.25,.37),sea);
-   dark=mix(dark,vec3(.002,.007,.016),sea);
-   rgb=mix(rgb,noon+clouds*.15,day);
-   rgb=mix(rgb,dark+rgb*.011,night);
+   float heading=atan(p.z,p.x)*.15915494;
+   float altitude=asin(clamp(p.y,-1.,1.))*.31831;
+   vec2 uv=vec2(fract(heading+.116),.5+max(0.,altitude));
+   vec3 sunset=texture2D(map,uv).rgb;
+   vec3 noon=texture2D(daylight,vec2(fract(heading+.448),uv.y)).rgb;
+   float haze=exp(-max(0.,p.y)*8.);
+   sunset*=mix(vec3(.65,.72,.94),vec3(1.24,.68,.49),haze);
+   vec3 rgb=mix(sunset,noon*1.26,day);
+   vec3 dark=mix(vec3(.002,.005,.016),vec3(.026,.036,.068),haze);
+   rgb=mix(rgb,dark+sunset*.017,night);
+   rgb=mix(rgb*.51,rgb,smoothstep(-.034,.004,p.y));
+   vec3 horizon=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),day);
+   horizon=mix(horizon,vec3(.018,.026,.052),night);
+   rgb=mix(horizon,rgb,smoothstep(-.025,.134,p.y));
+   float alignment=max(0.,dot(p,normalize(vec3(-1.,.106,.104))));
+   rgb+=vec3(1.,.47,.19)*(.31*pow(alignment,24.)+.23*pow(alignment,550.))*(1.-day)*(1.-night);
    gl_FragColor=vec4(rgb,opacity);
    #include <colorspace_fragment>
   }`,
