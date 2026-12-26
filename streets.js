@@ -65,6 +65,24 @@ export const streets = [
     source: "imagery",
     paint: { "raster-saturation": 0.06, "raster-contrast": 0.12 },
   },
+  {
+    id: "rail",
+    type: "line",
+    source: "osm",
+    "source-layer": "transportation",
+    minzoom: 13,
+    filter: [
+      "all",
+      ["==", ["get", "class"], "rail"],
+      ["!=", ["get", "brunnel"], "tunnel"],
+    ],
+    paint: {
+      "line-color": "#eed5a4",
+      "line-width": ramp(13, 0.6, 18, 2.8),
+      "line-dasharray": [4, 2],
+      "line-opacity": 0.8,
+    },
+  },
   road("curbs", {
     "line-color": "#e7dfce",
     "line-width": roadWidth(1.2),
