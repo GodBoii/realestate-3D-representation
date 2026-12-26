@@ -598,6 +598,25 @@ export function furnishings(suite, textures) {
   ]) {
     cyl(x, 0.32, z, 0.36, 0.64, walnut);
   }
+  for (const side of [-1, 1]) {
+    const x = side * 5;
+    soft(x, 0.68, 7, 3.46, 0.16, 1.21, fabric);
+    soft(x, 0.84, 6.48, 3.44, 0.54, 0.2, walnut);
+    for (const offset of [-1.12, 0, 1.12]) {
+      pillow(x + offset, 0.99, 6.66, 1.1, 0.56, 0.24, fabric).rotation.x =
+        -0.18;
+    }
+    const bolster = pillow(
+      x + side * 1.25,
+      1.02,
+      6.94,
+      0.54,
+      0.52,
+      0.21,
+      accent,
+    );
+    bolster.rotation.set(-0.16, side * 0.42, side * 0.14);
+  }
   houseplants(suite);
   // Inset hob, basin and tap on the island, place settings at the dining table.
   const enamel = new T.MeshStandardMaterial({
