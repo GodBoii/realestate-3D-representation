@@ -1,3 +1,4 @@
+import { buildings } from "./buildings.js";
 import { floorEye, podium } from "./location.js";
 import { showLocationPhoto } from "./photos.js";
 import "@fontsource/manrope/latin-500.css";
@@ -301,26 +302,108 @@ function changeFloor(n) {
   if ($("#unit")) $("#unit").textContent = n + "01";
   world?.select(n);
 }
-function panel(plan) {
+
+function directory() {
+  dialog.querySelector("section").innerHTML =
+    title("Worli · Mumbai", "Buildings") +
+    '<div class="directory">' +
+    buildings
+      .map(
+        (b) =>
+          '<div><button data-go="space-' +
+          b.id +
+          '" aria-label="View ' +
+          b.name +
+          " " +
+          b.scene +
+          '"><img src="/spaces/' +
+          b.id +
+          '.webp" alt="">' +
+          icon("expand") +
+          "</button>" +
+          '<button data-go="visit-' +
+          b.id +
+          '"><span>' +
+          b.name +
+          "<small>" +
+          b.type +
+          " · " +
+          b.levels +
+          " floors</small></span>" +
+          icon("arrow-up-right") +
+          "</button></div>",
+      )
+      .join("") +
+    "</div>";
+  icons();
+  dialog.showModal();
+}
+function space(b) {
+  dialog.querySelector("section").innerHTML =
+    '<figure class="location-shot"><img src="/spaces/' +
+    b.id +
+    '.webp" alt="' +
+    b.scene +
+    '"><figcaption>' +
+    b.name +
+    " · " +
+    b.scene +
+    '<small>AI concept image</small></figcaption></figure><div class="space-actions"><button data-go="buildings">All buildings</button>' +
+    cta("visit-" + b.id, "Explore in 3D") +
+    "</div>";
+  icons();
+  dialog.showModal();
+}
+function propertyPanel(b) {
+  return (
+    '<article class="panel property"><div class="over">' +
+    b.type +
+    "</div><h2>" +
+    b.name +
+    '</h2><select aria-label="Focus on floor" id="property-floor"><option value="">All ' +
+    b.levels +
+    " floors</option>" +
+    Array.from(
+      { length: b.levels },
+      (_, i) =>
+        '<option value="' +
+        (b.levels - i) +
+        '">Level ' +
+        (b.levels - i) +
+        "</option>",
+    ).join("") +
+    "</select>" +
+    cta("space-" + b.id, "View " + b.scene.toLowerCase()) +
+    '<button class="viewlink" data-go="buildings">' +
+    icon("layers") +
+    "All buildings</button></article>"
+  );
+}
+function panel(plan, property) {
   main.innerHTML =
     back(plan ? "tower" : "home", plan ? "Tower" : "Overview") +
-    '<article class="panel"><div class="over">' +
-    (plan ? "Floor plan" : "Select a floor") +
-    '</div><div class="select">' +
-    circle("lower", "minus", "Lower floor") +
-    '<select id="level" aria-label="Floor">' +
-    floors
-      .map((n) => '<option value="' + n + '">Level ' + n + "</option>")
-      .join("") +
-    "</select>" +
-    circle("higher", "plus", "Higher floor") +
-    '</div><p>Residence <b id="unit">' +
-    floor +
-    "01</b> &nbsp; · &nbsp; 3 BHK<br>2,950 sq ft &nbsp; · &nbsp; Sea facing</p>" +
-    cta(plan ? "room" : "plan", plan ? "Enter residence" : "View floor plan") +
-    '<button class="viewlink" data-go="balcony">' +
-    icon("navigation") +
-    "View from this floor</button></article>" +
+    (property
+      ? propertyPanel(property)
+      : '<article class="panel"><div class="over">' +
+        (plan ? "Floor plan" : "Select a floor") +
+        '</div><div class="select">' +
+        circle("lower", "minus", "Lower floor") +
+        '<select id="level" aria-label="Floor">' +
+        floors
+          .map((n) => '<option value="' + n + '">Level ' + n + "</option>")
+          .join("") +
+        "</select>" +
+        circle("higher", "plus", "Higher floor") +
+        '</div><p>Residence <b id="unit">' +
+        floor +
+        "01</b> &nbsp; · &nbsp; 3 BHK<br>2,950 sq ft &nbsp; · &nbsp; Sea facing</p>" +
+        cta(
+          plan ? "room" : "plan",
+          plan ? "Enter residence" : "View floor plan",
+        ) +
+        '<button class="viewlink" data-go="balcony">' +
+        icon("navigation") +
+        "View from this floor</button></article>") +
     '<div class="orbit">' +
     circle("zoom", "plus", "Zoom in") +
     circle("out", "minus", "Zoom out") +
@@ -329,6 +412,11 @@ function panel(plan) {
     '</div><div class="hint">' +
     icon("move-3d") +
     'Drag to orbit</div><div id="pins"></div>';
+  if (property) {
+    $("#property-floor").onchange = (e) =>
+      e.target.value ? world?.select(+e.target.value) : world?.control("reset");
+    return;
+  }
   $("#level").value = floor;
   $("#level").onchange = (e) => changeFloor(+e.target.value);
 }
@@ -356,7 +444,7 @@ function show(next) {
   if (next === "tower" && !world) return switchView(next);
   document.startViewTransition(() => switchView(next));
 }
-async function switchView(next) {
+async function switchView(next, property) {
   if (dialog.open) dialog.close();
   clearTimeout(notice);
   $("#status").textContent = "";
@@ -380,9 +468,11 @@ async function switchView(next) {
       b.classList.toggle(
         "active",
         b.dataset.go ===
-          (model || ["room", "walk", "pano", "balcony"].includes(mode)
-            ? "tower"
-            : mode),
+          (property
+            ? "buildings"
+            : model || ["room", "walk", "pano", "balcony"].includes(mode)
+              ? "tower"
+              : mode),
       ),
     );
   if (mode === "home") {
@@ -414,9 +504,11 @@ async function switchView(next) {
       if (e.target === e.currentTarget) show("tower");
     };
   } else if (model) {
-    panel(mode === "plan");
+    panel(mode === "plan", property);
+    const currentPanel = $(".panel");
     try {
       if (!world) {
+        if (property) $("#property-floor").disabled = true;
         $(".viewlink").disabled = true;
         $(".panel .primary").disabled = true;
         main.insertAdjacentHTML(
@@ -427,7 +519,8 @@ async function switchView(next) {
       }
       world = await prepareWorld();
 
-      if (mode !== next) return;
+      if (mode !== next || $(".panel") !== currentPanel) return;
+      if (property) $("#property-floor").disabled = false;
       $(".viewlink").disabled = false;
       $(".panel .primary").disabled = false;
       if (
@@ -444,7 +537,7 @@ async function switchView(next) {
       }
       $(".load")?.remove();
       document.body.classList.remove("preparing");
-      world.start(mode, floor, $("#pins"), rooms);
+      world.start(mode, floor, $("#pins"), rooms, property);
       setTime(range.value);
     } catch (err) {
       console.error(err);
@@ -638,6 +731,15 @@ document.addEventListener("click", async (e) => {
     ].includes(go)
   )
     return show(go);
+  if (go === "buildings") return directory();
+  if (go.startsWith("space-"))
+    return space(buildings.find((b) => go === "space-" + b.id));
+  if (go.startsWith("visit-")) {
+    const b = buildings.find((b) => go === "visit-" + b.id);
+    return switchView("tower", b === buildings[0] ? undefined : b);
+  }
+  if ((go === "reset" || go === "street") && $("#property-floor"))
+    $("#property-floor").value = "";
   if (go === "contact") {
     if (playing) {
       playing = false;
