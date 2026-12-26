@@ -316,49 +316,37 @@ function directory() {
     buildings
       .map(
         (b) =>
-          '<div><button data-go="space-' +
-          b.id +
-          '" aria-label="View ' +
-          b.name +
-          " " +
-          b.scene +
-          '"><img src="/spaces/' +
-          b.id +
-          '.webp" alt="">' +
-          icon("expand") +
-          "</button>" +
-          '<button data-go="visit-' +
-          b.id +
-          '"><span>' +
-          b.name +
-          "<small>" +
-          b.type +
-          " · " +
-          b.levels +
-          " floors</small></span>" +
-          icon("arrow-up-right") +
-          "</button></div>",
+          `<div><button data-go="visit-${b.id}"><span>${b.name}<small>${b.type} · ${b.levels} floors</small></span>${icon("arrow-up-right")}</button><button data-go="suite-${b.id}">${icon("footprints")} ${b.scene}</button></div>`,
       )
       .join("") +
     "</div>";
   icons();
   dialog.showModal();
 }
-function space(b) {
-  dialog.querySelector("section").innerHTML =
-    '<figure class="location-shot"><img src="/spaces/' +
-    b.id +
-    '.webp" alt="' +
-    b.scene +
-    '"><figcaption>' +
-    b.name +
-    " · " +
-    b.scene +
-    '<small>AI concept image</small></figcaption></figure><div class="space-actions"><button data-go="buildings">All buildings</button>' +
-    cta("visit-" + b.id, "Explore in 3D") +
-    "</div>";
+function suitePanel(b) {
+  main.innerHTML =
+    back("visit-" + b.id, b.name) +
+    `<div class="suite-ui">
+ <div class="suite-pins"></div>
+ <div class="suite-picker glass">
+ <select class="floor-list" aria-label="Level"></select>
+ <select class="room-list" aria-label="Room"></select>
+ <button class="plan-button">Floor plan</button>
+ <button class="recenter" aria-label="Reset camera">${icon("rotate-ccw")}</button>
+ </div>
+ <div class="suite-move glass">${[
+   ["a", "Turn left", "chevron-left"],
+   ["w", "Forward", "chevron-up"],
+   ["s", "Back", "chevron-down"],
+   ["d", "Turn right", "chevron-right"],
+ ]
+   .map(
+     ([key, label, i]) =>
+       `<button data-step="${key}" aria-label="${label}">${icon(i)}</button>`,
+   )
+   .join("")}</div>
+ <span class="suite-help">Drag to look · WASD to walk</span></div>`;
   icons();
-  dialog.showModal();
 }
 function propertyPanel(b) {
   return (
@@ -379,7 +367,12 @@ function propertyPanel(b) {
         "</option>",
     ).join("") +
     "</select>" +
-    cta("space-" + b.id, "View " + b.scene.toLowerCase()) +
+    cta("suite-" + b.id, "Walk in 3D") +
+    '<button class="viewlink" data-go="cut-' +
+    b.id +
+    '">' +
+    icon("layers") +
+    "Floor plan</button>" +
     '<button class="viewlink" data-go="buildings">' +
     icon("layers") +
     "All buildings</button></article>"
@@ -464,7 +457,7 @@ function show(next) {
   if (next === "tower" && !world) return switchView(next);
   document.startViewTransition(() => switchView(next));
 }
-async function switchView(next, property) {
+async function switchView(next, property, chosenFloor, planView = false) {
   if (dialog.open) dialog.close();
   clearTimeout(notice);
   $("#status").textContent = "";
@@ -527,6 +520,26 @@ async function switchView(next, property) {
     $(".facade").onclick = (e) => {
       if (e.target === e.currentTarget) show("tower");
     };
+  } else if (mode === "suite") {
+    suitePanel(property);
+    const root = $(".suite-ui");
+    root.insertAdjacentHTML(
+      "beforeend",
+      '<div class="load">Preparing interior…</div>',
+    );
+    try {
+      world = await prepareWorld();
+      if (!root.isConnected) return;
+      root.querySelector(".load").remove();
+      world.visit(property, chosenFloor, root, planView);
+      setTime(range.value);
+    } catch (error) {
+      console.error(error);
+      if (!root.isConnected) return;
+      loading = null;
+      show("home");
+      toast("Could not open this interior.");
+    }
   } else if (model) {
     panel(mode === "plan", property);
     const currentPanel = $(".panel");
@@ -793,8 +806,12 @@ document.addEventListener("click", async (e) => {
   )
     return show(go);
   if (go === "buildings") return directory();
-  if (go.startsWith("space-"))
-    return space(buildings.find((b) => go === "space-" + b.id));
+  if (go.startsWith("suite-") || go.startsWith("cut-")) {
+    const b = buildings.find((b) => go.endsWith("-" + b.id));
+    if (b === buildings[0]) return show("plan");
+    const chosen = dialog.open ? 0 : Number($("#property-floor")?.value);
+    return switchView("suite", b, chosen || undefined, go.startsWith("cut-"));
+  }
   if (go.startsWith("visit-")) {
     const b = buildings.find((b) => go === "visit-" + b.id);
     return switchView("tower", b === buildings[0] ? undefined : b);
@@ -881,6 +898,7 @@ window.onkeydown = (e) => {
   if (e.key === "Escape") {
     if (document.body.classList.contains("menuOpen"))
       document.body.classList.remove("menuOpen");
+    else if (mode === "suite") $(".back").click();
     else if (mode === "walk") show(walkOrigin);
     else if (mode === "balcony") show(previous);
     else if (mode !== "home")
