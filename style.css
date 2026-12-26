@@ -1431,3 +1431,97 @@ dialog:has(.location-shot) {
     display: none;
   }
 }
+
+dialog:has(.directory) {
+  width: min(980px, 94vw);
+  padding: 30px;
+}
+.directory {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.directory button {
+  display: flex;
+  position: relative;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  font: 29px var(--serif);
+}
+.directory img {
+  width: 100%;
+  aspect-ratio: 1.65;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 7px;
+}
+.directory button:first-child svg {
+  position: absolute;
+  right: 10px;
+  bottom: 17px;
+  background: #09142199;
+  padding: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.directory small {
+  display: block;
+  font: 12px Manrope;
+  color: #d4cec5;
+}
+.space-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  padding-bottom: 16px;
+}
+.property h2 {
+  font: 400 clamp(40px, 4vw, 72px) var(--serif);
+  margin: 10px 0;
+}
+.property select {
+  appearance: auto;
+  display: block;
+  font: 16px Manrope;
+  letter-spacing: 0;
+  text-align: left;
+  margin: 0 0 24px;
+}
+@media (max-width: 740px), (max-aspect-ratio: 1/1) {
+  dialog:has(.directory) {
+    padding: 18px;
+  }
+  .directory {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .directory button {
+    font-size: clamp(19px, 5vw, 28px);
+    gap: 0;
+  }
+  .directory small {
+    font-size: 10px;
+    white-space: normal;
+  }
+  .directory button:last-child svg {
+    display: none;
+  }
+  .directory img {
+    aspect-ratio: 1.3;
+  }
+  .property h2 {
+    grid-column: 1/3;
+    margin: 0;
+  }
+  .property select {
+    margin: 0;
+    font-size: 14px;
+  }
+  .space-actions {
+    gap: 12px;
+    font-size: 12px;
+  }
+}
