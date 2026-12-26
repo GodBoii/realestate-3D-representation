@@ -1433,50 +1433,183 @@ dialog:has(.location-shot) {
 }
 
 dialog:has(.directory) {
-  width: min(980px, 94vw);
-  padding: 30px;
+  width: min(740px, 94vw);
+  padding: 28px;
 }
 .directory {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
 }
-.directory button {
+.directory > div {
+  border-top: var(--border);
+  padding: 16px 0;
+}
+.directory button:first-child {
   display: flex;
-  position: relative;
   width: 100%;
   text-align: left;
   justify-content: space-between;
-  font: 29px var(--serif);
-}
-.directory img {
-  width: 100%;
-  aspect-ratio: 1.65;
-  object-fit: cover;
-  border-radius: 10px;
-  margin-bottom: 7px;
-}
-.directory button:first-child svg {
-  position: absolute;
-  right: 10px;
-  bottom: 17px;
-  background: #09142199;
-  padding: 6px;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  font: 30px var(--serif);
 }
 .directory small {
   display: block;
   font: 12px Manrope;
   color: #d4cec5;
 }
-.space-actions {
+.directory button + button {
+  font-size: 13px;
+  color: #ffe2ad;
+  margin-top: 14px;
+}
+.directory svg,
+.suite-ui svg {
+  width: 17px;
+}
+[data-mode="suite"] #media {
+  display: none;
+}
+[data-mode="suite"] #model {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  background: radial-gradient(#58616a, #141c29) !important;
+}
+[data-mode="suite"] #shade {
+  background: linear-gradient(
+    #050c17a6,
+    transparent 19%,
+    transparent 72%,
+    #070f1caa
+  );
+}
+[data-mode="suite"] .geo-credit {
+  display: block;
+}
+[data-mode="suite"] .back {
+  top: 14%;
+}
+.suite-picker,
+.suite-move,
+.suite-help {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 22px;
-  padding-bottom: 16px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.suite-picker {
+  top: 14%;
+  padding: 0 14px;
+  gap: 13px;
+}
+.suite-picker select {
+  appearance: auto;
+  font: 13px Manrope;
+  letter-spacing: 0;
+  max-width: 175px;
+  text-align: left;
+}
+.suite-picker button {
+  font-size: 13px;
+  height: 42px;
+}
+.suite-picker .plan-button {
+  color: #ffe2ad;
+  border-left: var(--border);
+  padding-left: 13px;
+}
+.suite-move {
+  bottom: 16%;
+}
+.suite-move button {
+  width: 48px;
+  height: 44px;
+  touch-action: none;
+  user-select: none;
+}
+.suite-move button:active {
+  background: #fff2;
+}
+.suite-help {
+  bottom: 23%;
+  font-size: 12px;
+  text-shadow: 0 1px 5px black;
+}
+.suite-pins button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 7px 12px;
+  background: #101722db;
+  font-size: 12px;
+  border-radius: 24px;
+  border: var(--border);
+}
+.cutaway :is(.suite-help, .suite-move),
+.suite-ui:not(.cutaway) .suite-pins {
+  display: none;
+}
+@media (max-width: 960px), (max-aspect-ratio: 1/1) {
+  .suite-picker {
+    top: 21%;
+    max-width: 97vw;
+    gap: 7px;
+    padding: 0 8px;
+  }
+  .suite-picker select {
+    font-size: 12px;
+    max-width: 29vw;
+  }
+  .suite-picker button {
+    font-size: 12px;
+  }
+  .suite-picker .plan-button {
+    padding-left: 7px;
+  }
+  .suite-help {
+    display: none;
+  }
+  .suite-pins button {
+    font-size: 10px;
+    padding: 5px 6px;
+  }
+  .directory {
+    gap: 0 13px;
+  }
+  .directory button:first-child {
+    font-size: clamp(18px, 5vw, 28px);
+  }
+  .directory button:first-child svg {
+    display: none;
+  }
+  .directory button + button {
+    white-space: normal;
+    text-align: left;
+    font-size: 12px;
+  }
+  .directory small {
+    white-space: normal;
+    font-size: 10px;
+  }
+  dialog:has(.directory) {
+    padding: 17px;
+  }
+  .property .viewlink {
+    grid-column: auto;
+  }
+}
+@media (max-height: 550px) {
+  .suite-picker {
+    top: 17%;
+    left: 60%;
+  }
+  .suite-help {
+    display: none;
+  }
+  .suite-move {
+    bottom: 20%;
+  }
 }
 .property h2 {
   font: 400 clamp(40px, 4vw, 72px) var(--serif);
@@ -1491,27 +1624,6 @@ dialog:has(.directory) {
   margin: 0 0 24px;
 }
 @media (max-width: 740px), (max-aspect-ratio: 1/1) {
-  dialog:has(.directory) {
-    padding: 18px;
-  }
-  .directory {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 10px;
-  }
-  .directory button {
-    font-size: clamp(19px, 5vw, 28px);
-    gap: 0;
-  }
-  .directory small {
-    font-size: 10px;
-    white-space: normal;
-  }
-  .directory button:last-child svg {
-    display: none;
-  }
-  .directory img {
-    aspect-ratio: 1.3;
-  }
   .property h2 {
     grid-column: 1/3;
     margin: 0;
@@ -1519,10 +1631,6 @@ dialog:has(.directory) {
   .property select {
     margin: 0;
     font-size: 14px;
-  }
-  .space-actions {
-    gap: 12px;
-    font-size: 12px;
   }
 }
 
