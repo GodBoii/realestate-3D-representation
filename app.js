@@ -92,6 +92,12 @@ const rooms = [
   "Kitchen & dining",
   "Sea terrace",
 ];
+const sharedSpaces = {
+  lobby: "Ground · Entrance",
+  garden: "15 · Sky garden",
+  pool: "Roof · Infinity pool",
+};
+let walkStop, walkOrigin;
 const amenities = [
   "Infinity pool",
   "Sky garden",
@@ -389,8 +395,15 @@ function panel(plan, property) {
         '</div><div class="select">' +
         circle("lower", "minus", "Lower floor") +
         '<select id="level" aria-label="Floor">' +
-        floors
-          .map((n) => '<option value="' + n + '">Level ' + n + "</option>")
+        ["pool", ...floors.slice(0, 15), "garden", ...floors.slice(15), "lobby"]
+          .map(
+            (n) =>
+              '<option value="' +
+              n +
+              '">' +
+              (sharedSpaces[n] ?? "Level " + n) +
+              "</option>",
+          )
           .join("") +
         "</select>" +
         circle("higher", "plus", "Higher floor") +
@@ -418,7 +431,14 @@ function panel(plan, property) {
     return;
   }
   $("#level").value = floor;
-  $("#level").onchange = (e) => changeFloor(+e.target.value);
+  $("#level").onchange = (e) => {
+    const value = e.target.value;
+    if (!sharedSpaces[value]) return changeFloor(+value);
+    e.target.value = floor;
+    if (!world) return;
+    walkStop = value;
+    show("walk");
+  };
 }
 function prepareWorld() {
   return (loading ??= import("./world.js").then((m) =>
@@ -452,6 +472,10 @@ async function switchView(next, property) {
   playing = false;
   media.querySelector("video")?.pause();
   document.body.classList.remove("menuOpen", "inspect");
+  if (next === "walk") {
+    walkOrigin = mode;
+    if (mode === "room") walkStop = room;
+  }
   if (next === "balcony") previous = mode;
   document.body.classList.toggle(
     "preparing",
@@ -508,7 +532,7 @@ async function switchView(next, property) {
     const currentPanel = $(".panel");
     try {
       if (!world) {
-        if (property) $("#property-floor").disabled = true;
+        $(property ? "#property-floor" : "#level").disabled = true;
         $(".viewlink").disabled = true;
         $(".panel .primary").disabled = true;
         main.insertAdjacentHTML(
@@ -520,7 +544,7 @@ async function switchView(next, property) {
       world = await prepareWorld();
 
       if (mode !== next || $(".panel") !== currentPanel) return;
-      if (property) $("#property-floor").disabled = false;
+      $(property ? "#property-floor" : "#level").disabled = false;
       $(".viewlink").disabled = false;
       $(".panel .primary").disabled = false;
       if (
@@ -555,7 +579,9 @@ async function switchView(next, property) {
     main.innerHTML =
       (balcony
         ? back(previous, previous === "tower" ? "Tower" : "Floor plan")
-        : back("room", rooms[room])) +
+        : !pano && walkOrigin !== "room"
+          ? back(walkOrigin, walkOrigin === "tower" ? "Tower" : "Floor plan")
+          : back("room", rooms[room])) +
       '<div class="orbit">' +
       circle("zoom", "plus", "Zoom in") +
       circle("out", "minus", "Zoom out") +
@@ -577,20 +603,33 @@ async function switchView(next, property) {
          <span id="bearing" aria-label="Compass bearing"></span>`
         : pano
           ? '<button data-go="tv">TV on / off</button><button data-go="channel">Channel +</button>'
-          : '<select id="way" aria-label="Go to room">' +
+          : '<select id="way" aria-label="Go to room or shared space"><optgroup label="Residence ' +
+            floor +
+            '01">' +
             rooms
               .map(
                 (name, i) => '<option value="' + i + '">' + name + "</option>",
               )
               .join("") +
-            "</select>" +
+            '</optgroup><optgroup label="Aurelia">' +
+            Object.entries(sharedSpaces)
+              .map(
+                ([id, label]) =>
+                  '<option value="' + id + '">' + label + "</option>",
+              )
+              .join("") +
+            "</optgroup></select>" +
             circle("forward", "chevron-up", "Walk forward") +
             circle("reverse", "chevron-down", "Walk backwards") +
             '<button data-go="curtain">Curtains</button>') +
       '</div><div class="walkhint">Drag to look around' +
       (balcony ? " · Estimated skyline" : pano ? "" : " · W / S to walk") +
       "</div>";
-    world.inside(room, pano, balcony ? floor : null);
+    world.inside(
+      mode === "walk" ? walkStop : room,
+      pano,
+      balcony ? floor : null,
+    );
     if (balcony) {
       const level = $("#viewLevel"),
         direction = $("#outlook");
@@ -607,11 +646,33 @@ async function switchView(next, property) {
       update();
     }
     if (!pano && !balcony) {
-      $("#way").value = room;
-      $("#way").onchange = (e) => {
-        room = +e.target.value;
-        world.inside(room, false);
-        $(".back").lastChild.nodeValue = rooms[room];
+      const picker = $("#way");
+      picker.value = walkStop;
+      const updateStop = () => {
+        const shared = !!sharedSpaces[walkStop];
+        const action = $('[data-go="curtain"]');
+        action.textContent = shared ? "Residence" : "Curtains";
+        if (!shared) {
+          room = walkStop;
+          if (walkOrigin === "room")
+            $(".back").lastChild.nodeValue = rooms[room];
+        }
+      };
+      updateStop();
+      picker.onchange = () => {
+        const acrossLevels =
+          sharedSpaces[walkStop] || sharedSpaces[picker.value];
+        walkStop = sharedSpaces[picker.value] ? picker.value : +picker.value;
+        const destination = walkStop;
+        picker.blur();
+        updateStop();
+        const visit = () => {
+          if (mode === "walk" && walkStop === destination && picker.isConnected)
+            world.inside(destination, false);
+        };
+        if (acrossLevels && !reduced.matches && document.startViewTransition)
+          document.startViewTransition(visit);
+        else visit();
       };
     }
   } else if (mode === "map") {
@@ -768,7 +829,11 @@ document.addEventListener("click", async (e) => {
             ? 60
             : 100,
     );
-  if (go === "curtain") return world.tour.curtain();
+  if (go === "curtain") {
+    if (!sharedSpaces[walkStop]) return world.tour.curtain();
+    $("#way").value = room;
+    return $("#way").onchange();
+  }
   if (go === "forward" || go === "reverse")
     return world.tour.step(go === "forward" ? 0.38 : -0.38);
   if (
@@ -816,6 +881,7 @@ window.onkeydown = (e) => {
   if (e.key === "Escape") {
     if (document.body.classList.contains("menuOpen"))
       document.body.classList.remove("menuOpen");
+    else if (mode === "walk") show(walkOrigin);
     else if (mode === "balcony") show(previous);
     else if (mode !== "home")
       show(
