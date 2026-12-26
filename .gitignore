@@ -1,0 +1,10 @@
+node_modules/
+.venv/
+dist/
+*.log
+*.zip
+tools/*.jpg
+tools/*.gz
+tools/links.csv
+*.blend1
+.env*
