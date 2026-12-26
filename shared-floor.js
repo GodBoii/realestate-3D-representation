@@ -1,3 +1,5 @@
+import { windowLight } from "./window-light.js";
+import { linen as woven } from "./textiles.js";
 import { reflection } from "./reflections.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -47,6 +49,7 @@ export function poolWater(sky, edgeZ = 1.15) {
         vec2 uv=vec2(atan(r.z,r.x)*.159155+.5,.5+asin(abs(r.y))*.31831);
         vec3 reflection=texture2D(sky,uv).rgb*(1.15+day-night);
         float sparkle=pow(max(0.,dot(r,normalize(vec3(-.61,.24,sign(edgeZ)*.76)))),220.);
+        reflection*=mix(vec3(.54,.81,.9),vec3(1.),day);
         reflection+=vec3(1.4,1.02,.62)*sparkle*(1.-night);
         float edge=pow(1.-max(dot(n,eye),0.),3.);
         vec2 grid=fract((p+slope*.6)*8.);
@@ -55,7 +58,7 @@ export function poolWater(sky, edgeZ = 1.15) {
         base+=vec3(.12,.29,.27)*pow(max(0.,cos(waves*.68)),12.);
         float lane=length(vec2(mod(p.x+1.5,3.)-1.5,p.y-edgeZ));
         base+=vec3(.17,.79,1.)*exp(-lane*1.6)*night;
-        gl_FragColor=vec4(mix(base,reflection,.09+.70*edge),1.);
+        gl_FragColor=vec4(mix(base,reflection,.07+.54*edge),1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -76,8 +79,8 @@ export function sharedFloor(id, textures, sky) {
     });
   const stone = surface("stone", 0xffeed6, 0.34),
     oak = surface("oak", 0xe1b183),
-    linen = surface("linen", 0xfff5e5),
-    rust = surface("linen", 0xc87544),
+    linen = woven(textures, 0xfff5e5),
+    rust = woven(textures, 0xc87544),
     slate = surface("concrete", 0x494641);
   const brass = new T.MeshStandardMaterial({
     color: 0xc08e50,
@@ -373,6 +376,15 @@ export function sharedFloor(id, textures, sky) {
   }
   return {
     ...stops[id],
+    fill:
+      id === "pool"
+        ? null
+        : windowLight(
+            group,
+            22,
+            id === "lobby" ? 4.9 : 3,
+            id === "lobby" ? 5.1 : 9.3,
+          ),
     group,
     lights,
     water,
