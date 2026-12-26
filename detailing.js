@@ -1,3 +1,4 @@
+import { bedding, linen } from "./textiles.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -18,13 +19,13 @@ function cover() {
       0.005 * Math.sin(69 * s + v * 8);
     const x =
       Math.sign(s) *
-      (Math.min(1.53, Math.abs(s)) + 0.14 * Math.sin(a) + fold * Math.sin(a));
+      (Math.min(1.53, Math.abs(s)) + 0.208 * Math.sin(a) + fold * Math.sin(a));
     const y =
-      0.91 -
+      0.98 -
       0.14 * (1 - Math.cos(a)) -
       Math.max(0, drop - 0.22) +
       fold * Math.cos(a) +
-      0.018 * Math.cos(v * 11 + s * 2);
+      0.012 * Math.cos(v * 11 + s * 2);
     p.setXYZ(i, x, y, 1.52 - v * 1.04 + 0.036 * Math.sin(6 * s + v));
     uv.setXY(i, u * 5.3, v * 1.4);
   }
@@ -75,8 +76,10 @@ export function detailing(group, textures) {
   function disc(m, x, y, z, r, h) {
     add(m, new T.CylinderGeometry(r, r, h, 40), x, y, z);
   }
+  const duvet = linen(textures, 0xfff9ec, { side: T.DoubleSide });
   function bedroom(x, z, tint) {
-    const weave = material(tint, "linen", 0.93);
+    add(duvet, bedding(), x, 0, z);
+    const weave = linen(textures, tint);
     weave.side = T.DoubleSide;
     add(weave, cover(), x, 0, z);
     for (let i = -5; i <= 5; i++) {
@@ -127,6 +130,27 @@ export function detailing(group, textures) {
   // Travertine vanities, inset basins and backlit mirrors.
   const mirror = material(0xb3c1bf, null, 0.07);
   mirror.metalness = 0.92;
+  const porcelain = material(0xfff9f0, null, 0.16);
+  const bowl = new T.LatheGeometry(
+    [
+      [0.0, 0],
+      [0.156, 0],
+      [0.191, 0.007],
+      [0.222, 0.037],
+      [0.249, 0.086],
+      [0.262, 0.139],
+      [0.258, 0.144],
+      [0.249, 0.144],
+      [0.244, 0.14],
+      [0.231, 0.091],
+      [0.208, 0.057],
+      [0.169, 0.032],
+      [0.032, 0.021],
+      [0.0, 0.021],
+    ].map(([r, y]) => new T.Vector2(r, y)),
+    64,
+  );
+  const towel = linen(textures, 0xfff6e3);
   for (const z of [-3.5, -6.25]) {
     panel(ash, -6.35, 0.45, z, 2.35, 0.81, 1.21, 0.045);
     panel(marble, -6.35, 0.875, z, 2.4, 0.077, 1.26, 0.026);
@@ -135,10 +159,45 @@ export function detailing(group, textures) {
     panel(oak, -6.35, 1.59, z - 0.6, 2.38, 1.48, 0.085);
     panel(strip, -6.35, 1.65, z - 0.55, 1.89, 0.94, 0.035, 0.017);
     panel(mirror, -6.35, 1.65, z - 0.524, 1.83, 0.88, 0.032, 0.015);
+    panel(ash, -6.35, 0.928, z - 0.187, 0.43, 0.023, 0.21, 0.011);
+    for (const side of [-1, 1]) {
+      disc(
+        side === 1 ? slate : bronze,
+        -6.35 + side * 0.076,
+        1.017,
+        z - 0.19,
+        0.052,
+        0.164,
+      );
+      disc(bronze, -6.35 + side * 0.076, 1.122, z - 0.19, 0.02, 0.051);
+      panel(bronze, -6.35 + side * 0.076, 1.152, z - 0.165, 0.02, 0.014, 0.076);
+      panel(
+        towel,
+        -6.35 + side * 0.982,
+        0.963,
+        z + 0.166,
+        0.24,
+        0.09,
+        0.42,
+        0.041,
+      );
+      panel(
+        towel,
+        -6.35 + side * 0.982,
+        1.041,
+        z + 0.166,
+        0.226,
+        0.07,
+        0.41,
+        0.03,
+      );
+    }
     for (const x of [-6.91, -5.79]) {
-      disc(silk, x, 0.955, z + 0.12, 0.261, 0.114);
-      disc(marble, x, 1.013, z + 0.12, 0.221, 0.006);
-      disc(bronze, x, 1.02, z + 0.12, 0.034, 0.009);
+      add(porcelain, bowl.clone(), x, 0.914, z + 0.12);
+      disc(bronze, x, 0.937, z + 0.12, 0.032, 0.008);
+      disc(bronze, x, 0.923, z - 0.205, 0.041, 0.021);
+      disc(slate, x, 1.163, z - 0.007, 0.016, 0.021);
+      panel(bronze, x + 0.06, 1.209, z - 0.203, 0.14, 0.015, 0.032, 0.006);
       disc(bronze, x, 1.054, z - 0.205, 0.026, 0.282);
       panel(bronze, x, 1.193, z - 0.106, 0.044, 0.045, 0.242, 0.011);
     }
