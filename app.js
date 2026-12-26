@@ -524,19 +524,7 @@ async function switchView(next) {
   } else if (mode === "map") {
     main.innerHTML =
       back("home", "Overview") +
-      '<article class="places glass"><div class="over">Mumbai · 3D map</div><select id="place" aria-label="Fly to a place">' +
-      [
-        "Aurelia, Worli",
-        "Bandra–Worli Sea Link",
-        "Lower Parel",
-        "Marine Drive",
-        "Bandra Kurla Complex",
-        "Gateway of India",
-        "Mumbai",
-      ]
-        .map((x, i) => '<option value="' + i + '">' + x + "</option>")
-        .join("") +
-      '</select><small>Concept site · Heights include estimates</small><button id="photo" aria-haspopup="dialog"><img alt="" src="/locations/0.jpg">View location photo<i data-lucide="expand"></i></button></article><div class="orbit">' +
+      '<article class="places glass"><div class="over">Mumbai · 3D map</div><select id="place" aria-label="Fly to a place"></select><small>Building heights include estimates</small><button id="photo" aria-haspopup="dialog"><img alt="" src="/locations/0.jpg">View location photo<i data-lucide="expand"></i></button></article><div class="orbit">' +
       circle("zoom", "plus", "Zoom in") +
       circle("out", "minus", "Zoom out") +
       circle("reset", "locate-fixed", "Return to Worli") +
