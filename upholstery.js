@@ -1,0 +1,252 @@
+import * as T from "three";
+
+// Sew two bowed panels to one perimeter. The little gathers die away
+// towards the middle so the face stays soft under raking light.
+function cushion(w, h, d, seed) {
+  const g = new T.PlaneGeometry(w, h, 36, 22),
+    { position: p, uv } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i) * 2 - 1,
+      v = uv.getY(i) * 2 - 1;
+    const fill = Math.max(0, (1 - u * u) * (1 - v * v)) ** 0.48;
+    const fold =
+      0.014 *
+      (Math.sin(24 * u + v * 4 + seed) * v ** 8 +
+        Math.cos(18 * v + u * 7) * u ** 10);
+    p.setXYZ(
+      i,
+      u * w * 0.5 * (0.96 + 0.04 * v * v),
+      v * h * 0.5 * (0.95 + 0.05 * u * u),
+      0.009 + d * 0.5 * fill + fold,
+    );
+    uv.setXY(i, u * w * 0.8, v * h * 0.8);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function throwBlanket(w, length, drop) {
+  const g = new T.PlaneGeometry(1, 1, 108, 38),
+    { position: p, uv } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i),
+      s = (u - 0.5) * (w + 2 * drop);
+    const edge = Math.max(0, Math.abs(s) - w * 0.5);
+    const angle = Math.min(Math.PI / 2, edge / 0.09);
+    const ripples =
+      0.016 * Math.sin(v * 22 + s * 4) +
+      0.011 * Math.sin(v * 35 + s * 9) +
+      0.008 * Math.sin(18 * s + 7 * v);
+    p.setXYZ(
+      i,
+      Math.sign(s) *
+        (Math.min(Math.abs(s), w * 0.5) + (0.09 + ripples) * Math.sin(angle)),
+      (0.09 + ripples) * Math.cos(angle) - 0.09 - Math.max(0, edge - 0.141),
+      (0.5 - v) * length + 0.024 * Math.sin(7 * s + v * 3),
+    );
+    uv.setXY(i, s * 1.7, v * length * 1.7);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export function upholstery({
+  id,
+  part,
+  box,
+  round,
+  mat,
+  wood,
+  accent,
+  linen,
+  rug,
+  gold,
+  dark,
+  glow,
+  block,
+  light,
+}) {
+  const trim = mat(
+    id === "saffron" ? 0xd79658 : id === "meridian" ? 0x947e64 : 0xb9966d,
+    "linen",
+    0.94,
+  );
+  const cover = accent.clone();
+  cover.side = T.DoubleSide;
+  const duvet = linen.clone();
+  duvet.side = T.DoubleSide;
+  function pillow(m, x, y, z, w, h, d, angle, tilt) {
+    const face = cushion(w, h, d, x);
+    part(m, face.clone().rotateX(tilt), x, y, z, angle);
+    part(m, face.rotateY(Math.PI).rotateX(tilt), x, y, z, angle);
+  }
+  function carpet(x, z, w, d) {
+    box(rug, x, 0.014, z, w, 0.026, d);
+    for (const k of [-1, 1]) {
+      for (const offset of [0.07, 0.11, 0.22]) {
+        box(
+          trim,
+          x,
+          0.028,
+          z + k * (d / 2 - offset),
+          w - 2 * offset,
+          0.002,
+          0.012,
+        );
+        box(
+          trim,
+          x + k * (w / 2 - offset),
+          0.028,
+          z,
+          0.012,
+          0.002,
+          d - 2 * offset,
+        );
+      }
+      for (let n = 0; n < 55; n++)
+        box(
+          trim,
+          x + k * (w / 2 + 0.027),
+          0.01,
+          z + d * (n / 55 - 0.49),
+          0.067,
+          0.012,
+          0.013,
+          0,
+          0.12 * Math.cos(n),
+        );
+    }
+  }
+  function sofa(x, z, w = 3) {
+    block(x, z, w, 1);
+    box(wood, x, 0.215, z, w, 0.15, 1, 0.035);
+    box(accent, x, 0.62, z - 0.43, w, 0.8, 0.21, 0.08);
+    for (const k of [-1, 1]) {
+      for (const t of [-1, 1])
+        round(
+          dark,
+          x + k * (w * 0.5 - 0.17),
+          0.09,
+          z + t * 0.36,
+          0.045,
+          0.18,
+          0.032,
+        );
+      box(accent, x + k * (w / 2 - 0.1), 0.49, z, 0.21, 0.59, 1, 0.085);
+      box(
+        accent,
+        x + k * (w - 0.4) * 0.25,
+        0.4,
+        z + 0.056,
+        (w - 0.43) * 0.5,
+        0.25,
+        0.88,
+        0.095,
+      );
+      box(
+        trim,
+        x + k * (w - 0.4) * 0.25,
+        0.411,
+        z + 0.496,
+        (w - 0.62) * 0.5,
+        0.007,
+        0.006,
+      );
+      pillow(
+        linen,
+        x + k * (w - 0.4) * 0.25,
+        0.79,
+        z - 0.204,
+        (w - 0.4) * 0.5,
+        0.595,
+        0.32,
+        0,
+        -0.21,
+      );
+      pillow(
+        k < 0 ? trim : accent,
+        x + k * (w / 2 - 0.51),
+        0.726,
+        z + 0.08,
+        0.52,
+        0.5,
+        0.27,
+        -k * 0.46,
+        -0.32,
+      );
+    }
+    pillow(accent, x - w * 0.17, 0.678, z + 0.16, 0.47, 0.33, 0.19, 0.19, -0.3);
+  }
+  function bed(x, z) {
+    const low = id === "haven" ? 0.15 : 0.27;
+    block(x, z, 2.5, 2.38);
+    carpet(x, z + 0.4, 4.35, 3.25);
+    box(wood, x, low / 2, z, 2.5, low, 2.38, 0.045);
+    box(wood, x, 0.71, z - 1.18, 4.2, 1.42, 0.15, 0.03);
+    box(glow, x, 1.42, z - 1.18, 4.14, 0.017, 0.075);
+    for (let i = -4; i <= 4; i++)
+      box(accent, x + i * 0.267, 0.8, z - 1.069, 0.262, 1.05, 0.126, 0.04);
+    box(linen, x, low + 0.21, z, 2.15, 0.42, 2.19, 0.11);
+    box(linen, x, low + 0.448, z + 0.36, 2.19, 0.24, 1.59, 0.112);
+    part(duvet, throwBlanket(2.09, 1.56, 0.431), x, low + 0.607, z + 0.365);
+    box(linen, x, low + 0.61, z - 0.26, 2.225, 0.123, 0.29, 0.055);
+    part(cover, throwBlanket(2.16, 0.63, 0.543), x, low + 0.681, z + 0.725);
+    for (const k of [-1, 1]) {
+      pillow(
+        rug,
+        x + k * 0.52,
+        low + 0.702,
+        z - 0.78,
+        1,
+        0.63,
+        0.32,
+        k * 0.055,
+        -0.42,
+      );
+      pillow(
+        linen,
+        x + k * 0.51,
+        low + 0.688,
+        z - 0.532,
+        0.95,
+        0.48,
+        0.28,
+        -k * 0.08,
+        -0.47,
+      );
+      pillow(
+        trim,
+        x + k * 0.35,
+        low + 0.774,
+        z - 0.264,
+        0.615,
+        0.35,
+        0.21,
+        k * 0.085,
+        -0.33,
+      );
+      const a = x + k * 1.72;
+      box(dark, a, 0.265, z - 0.81, 0.65, 0.51, 0.55, 0.015);
+      for (const y of [0.2, 0.421]) {
+        box(wood, a, y, z - 0.81, 0.7, 0.21, 0.62, 0.018);
+        box(gold, a, y, z - 0.485, 0.17, 0.017, 0.032);
+      }
+      box(wood, a, 0.555, z - 0.81, 0.725, 0.045, 0.645, 0.012);
+      round(gold, a, 0.61, z - 0.81, 0.143, 0.06);
+      round(dark, a, 0.746, z - 0.81, 0.076, 0.24, 0.102);
+      round(glow, a, 1.013, z - 0.81, 0.153, 0.326, 0.212);
+      for (const side of [-1, 1])
+        round(
+          gold,
+          a,
+          1.013 + side * 0.162,
+          z - 0.81,
+          side > 0 ? 0.155 : 0.214,
+          0.012,
+        );
+      // A shaded bedside light replaces the second pendant over the same lamp.
+      light(a, z - 0.81, 1.02, true);
+    }
+  }
+  return { sofa, bed };
+}
