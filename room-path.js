@@ -5,10 +5,15 @@ export const rooms = [
   [5.06, 1.39, 5.42, -2.33],
   [3.68, 1.45, -0.25, 2.28],
   [2.42, 1.55, 6.22, 0.92],
+  [-5.2, 1.42, 5.28, 2.38],
+  [5.05, 1.45, -2.32, -2.25],
+  [-4.97, 1.46, -2.49, 2.68],
 ];
 
 // Plan coordinates are in metres, with positive Z towards the terrace.
 const furniture = [
+  [-6.35, -3.5, 2.32, 1.2],
+  [-6.35, -6.25, 2.32, 1.2],
   [0, -4.9, 5.2, 1.4],
   [0, -2.13, 4, 1.2],
   [0, 0.93, 5.9, 1.25],
@@ -48,9 +53,11 @@ export function clearAt(x, z, closure = 0) {
 // makes a second room selection interruptible even halfway through a turn.
 const junctions = [
   [3.55, -2.95],
-  [5.03, -2.95],
+  [4.91, -2.95],
   [5.03, 4.9],
   [3.73, 2.04],
+  [3.77, 4.72],
+  [3.01, 4.98],
   [3.73, 3.06],
   [1.77, 2.03],
   [1.77, 4.94],
@@ -64,8 +71,8 @@ const junctions = [
   [5.1, 6.18],
   [10.5, 6.28],
   [10.5, -1.3],
-  [5.1, -1.3],
-  [5.1, -6.79],
+  [4.94, -1.3],
+  [4.92, -6.79],
   [10.5, -6.79],
   [10.5, -2.5],
   [3.6, -0.45],
@@ -82,7 +89,11 @@ export function route(from, index) {
   const nodes = [
     from.clone(),
     new T.Vector3(x, y, z),
-    ...junctions.map(([x, z]) => new T.Vector3(x, 1.5, z)),
+    ...junctions
+      .filter(
+        ([x, z]) => clearAt(x, z) && (from.z > 5.71 || index === 3 || z < 5.6),
+      )
+      .map(([x, z]) => new T.Vector3(x, 1.5, z)),
   ];
   function visible(a, b) {
     const steps = Math.ceil(a.distanceTo(b) / 0.09);
