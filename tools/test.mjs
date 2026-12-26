@@ -138,6 +138,19 @@ try {
     await page.locator("#photo img").getAttribute("src"),
     "/locations/1.jpg",
   );
+  const archive = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/navi.pmtiles") && response.status() === 206,
+  );
+  await page.selectOption("#place", { label: "Vashi" });
+  await archive;
+  assert.match(
+    await page.locator(".places .over").textContent(),
+    /Navi Mumbai/,
+  );
+  assert.equal(await page.locator("#photo").isVisible(), false);
+  await page.waitForTimeout(1500);
+  await snap("vashi");
   await page.selectOption("#place", "3");
   await page.click("#photo");
   const shot = page.locator(".location-shot img");
