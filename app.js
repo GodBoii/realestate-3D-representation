@@ -606,7 +606,7 @@ async function switchView(next, property) {
           : '<select id="way" aria-label="Go to room or shared space"><optgroup label="Residence ' +
             floor +
             '01">' +
-            rooms
+            [...rooms, "Guest bedroom", "Bedroom three", "Wash area"]
               .map(
                 (name, i) => '<option value="' + i + '">' + name + "</option>",
               )
@@ -653,7 +653,7 @@ async function switchView(next, property) {
         const action = $('[data-go="curtain"]');
         action.textContent = shared ? "Residence" : "Curtains";
         if (!shared) {
-          room = walkStop;
+          if (walkStop < rooms.length) room = walkStop;
           if (walkOrigin === "room")
             $(".back").lastChild.nodeValue = rooms[room];
         }
