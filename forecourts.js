@@ -1,3 +1,4 @@
+import { crown, leafMaterial } from "./street-planting.js";
 import * as T from "three";
 import { buildings } from "./buildings.js";
 import { foliage } from "./landscape.js";
@@ -18,7 +19,7 @@ export function forecourts(base, site, textures, glow) {
   const batches = new Map(),
     unit = new T.BoxGeometry(),
     trunk = new T.CylinderGeometry(0.32, 0.5, 1, 10),
-    crown = new T.IcosahedronGeometry(0.5, 1);
+    trees = [crown(702), crown(930), crown(454)];
   const stone = new T.MeshStandardMaterial({
       ...textures.concrete,
       color: 0xe5d8c4,
@@ -26,7 +27,7 @@ export function forecourts(base, site, textures, glow) {
     coal = new T.MeshStandardMaterial({ color: 0x423c35 }),
     lawn = new T.MeshStandardMaterial({ ...textures.ground, color: 0x688443 }),
     timber = new T.MeshStandardMaterial({ ...textures.oak, color: 0xad774b }),
-    leaves = new T.MeshStandardMaterial({ color: 0x41652e, flatShading: true }),
+    leaves = leafMaterial(),
     lamp = new T.MeshStandardMaterial({ color: 0xffce87 });
   glow.add(lamp);
   const transform = new T.Object3D(),
@@ -125,18 +126,17 @@ export function forecourts(base, site, textures, glow) {
         ) {
           const h = 3.6 + Math.sin(x + z) * 0.83;
           piece(timber, x, h / 2, z, 0.4, h, 0.4, trunk);
-          for (let n = 0; n < 7; n++)
-            piece(
-              leaves,
-              x + Math.sin(n * 2.4),
-              h + 0.46 * n,
-              z + Math.cos(n * 2.4),
-              3.7 - n * 0.18,
-              2.75,
-              3.36 - n * 0.15,
-              crown,
-              0.76 + 0.055 * n,
-            );
+          piece(
+            leaves,
+            x,
+            h * 0.94,
+            z,
+            5.35 + 0.86 * Math.cos(z),
+            h * 1.46,
+            5.65 + 0.7 * Math.sin(x),
+            trees[Math.abs(i / 3 + j / 3) % 3],
+            0.91 + 0.21 * Math.sin(z),
+          );
           plants.shrub(x, 0.14, z, 1.03, 1.5, 65);
         }
       }
@@ -184,7 +184,7 @@ export function forecourts(base, site, textures, glow) {
         for (let j = -1; j <= 1; j++)
           plants.shrub(x + j, y + 0.65, z, 1.16, 0.78, 105);
         piece(timber, x, y + 1.84, z, 0.24, 3.58, 0.24, trunk);
-        plants.shrub(x, y + 3.47, z, 2.12, 1.94, 350);
+        piece(leaves, x, y + 3.45, z, 3.8, 3.13, 3.5, trees[i]);
         piece(coal, x, y + 0.21, z + 1.23, 2.64, 0.42, 0.48);
         for (let l = 0; l < 4; l++)
           piece(timber, x, y + 0.465, z + 1.02 + l * 0.14, 3, 0.09, 0.125);
