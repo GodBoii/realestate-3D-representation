@@ -1,3 +1,4 @@
+import { planting } from "./planting.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -351,7 +352,7 @@ export function terraces(tower, textures) {
 }
 
 export function houseplants(suite) {
-  const plants = foliage(1836);
+  const plants = planting(1836);
   for (const [x, z] of [
     [-3.55, 5.29],
     [3.57, 5.25],
