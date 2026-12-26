@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { foliage } from "./landscape.js";
+import { planting } from "./planting.js";
 
 const palettes = {
   pearl: [0xe0b887, 0x58a4a8, 0xfff9ed],
@@ -39,7 +39,7 @@ export function workshop(id, textures) {
     porcelain = mat(0xfffff8, null, 0.2);
   gold.metalness = 0.68;
   glow.emissive.set(0xffbd69);
-  const shrubs = foliage(53);
+  const shrubs = planting(53);
   const shade = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
