@@ -112,7 +112,9 @@ export function propertyTour(renderer, city, sky, textures) {
       .set(0xffbd83)
       .lerp(new T.Color(0xfff6e5), d)
       .lerp(new T.Color(0x9fb6ff), n);
-    lamps.forEach((l) => (l.intensity = 4.3 + n * 4 - d * 3.4));
+    lamps.forEach(
+      (l) => (l.intensity = (4.9 + n * 5 - d * 3.6) * (l.userData.power ?? 1)),
+    );
     fit.glow.emissiveIntensity = 1.1 + n * 1.6 - d * 0.87;
     lights.sun.shadow.needsUpdate = true;
     dirty = true;
@@ -135,9 +137,10 @@ export function propertyTour(renderer, city, sky, textures) {
       far: 36,
     });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.mapSize.set(1536, 1536);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 2.1;
     sun.shadow.bias = -0.00035;
-    sun.shadow.normalBias = 0.018;
+    sun.shadow.normalBias = 0.011;
     fit.scene.add(sun, ambient);
     illuminate(day, night);
     panel
