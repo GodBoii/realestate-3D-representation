@@ -3,6 +3,16 @@ import { buildings } from "./buildings.js";
 import { foliage } from "./landscape.js";
 import { podium } from "./location.js";
 
+// Remove old tree cards from the new plots and the approach to each door.
+export function outsideForecourt([x, , z]) {
+  return buildings.every((b, i) =>
+    i === 0
+      ? Math.abs(x + 37) > 13 || Math.abs(z - 15) > 22
+      : Math.abs(x - b.x) > 22 ||
+        (Math.abs(z - b.z) > 21 &&
+          (Math.abs(x - b.x) > 9 || z > b.z + 31 || z < b.z)),
+  );
+}
 // Build in street coordinates so the plots stay visible from the interior cameras.
 export function forecourts(base, site, textures, glow) {
   const batches = new Map(),
@@ -106,7 +116,13 @@ export function forecourts(base, site, textures, glow) {
           unit,
           (paved ? style : 0.87) + Math.sin(i * 19 + j * 17) * 0.072,
         );
-        if (!paved && i % 3 === 0 && j % 3 === 0 && free(x, z, 2)) {
+        if (
+          !paved &&
+          !original &&
+          i % 3 === 0 &&
+          j % 3 === 0 &&
+          free(x, z, 2)
+        ) {
           const h = 3.6 + Math.sin(x + z) * 0.83;
           piece(timber, x, h / 2, z, 0.4, h, 0.4, trunk);
           for (let n = 0; n < 7; n++)
@@ -162,7 +178,7 @@ export function forecourts(base, site, textures, glow) {
         const x = original ? cx + side * 8 : cx + side * (8.5 + i * 4),
           z = original ? cz + (i - 1) * 12 : cz + 14.68;
         const y = original ? 0.15 : 0.55;
-        if (!free(x, z, 1)) continue;
+        if (!free(x, z, 1) || (original && side === -1 && i === 2)) continue;
         piece(stone, x, y + 0.29, z, 3.85, 0.58, 1.74);
         piece(coal, x, y + 0.6, z, 3.63, 0.07, 1.56);
         for (let j = -1; j <= 1; j++)
@@ -176,7 +192,9 @@ export function forecourts(base, site, textures, glow) {
         piece(lamp, x + 1.69, y + 1.12, z + 1.33, 0.17, 0.18, 0.17);
       }
   }
-  base.add(plants.mesh());
+  const planting = plants.mesh();
+  planting.position.y = -podium;
+  base.add(planting);
   for (const [material, groups] of batches)
     for (const [geometry, items] of groups) {
       const mesh = new T.InstancedMesh(geometry, material, items.length);
