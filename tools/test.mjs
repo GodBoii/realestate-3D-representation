@@ -56,6 +56,31 @@ try {
   assert.equal(await page.locator("main h1").innerText(), "Fitness studio");
   await click("tower");
   await page.locator("#model canvas").waitFor({ state: "visible" });
+  for (const [id, levels] of [
+    ["pearl", 21],
+    ["saffron", 7],
+    ["canopy", 18],
+    ["meridian", 36],
+    ["haven", 25],
+    ["aurelia", 30],
+  ]) {
+    await click("buildings");
+    assert.equal(await page.locator(".directory img").count(), 6);
+    await click("space-" + id);
+    const image = page.locator(".location-shot img");
+    assert.equal(await image.getAttribute("src"), "/spaces/" + id + ".webp");
+    await image.evaluate((img) => img.decode());
+    await click("visit-" + id);
+    if (id === "aurelia") break;
+    assert.equal(
+      await page.locator("#property-floor option").count(),
+      levels + 1,
+    );
+    await page.selectOption("#property-floor", String(levels));
+    await click("street");
+    assert.equal(await page.inputValue("#property-floor"), "");
+    await click("reset");
+  }
   await click("street");
   await snap("street");
   await click("reset");
