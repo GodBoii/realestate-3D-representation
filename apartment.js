@@ -34,6 +34,10 @@ export function apartment(suite, textures) {
     new T.BoxGeometry(22.9, 0.13, 13.95),
     new T.MeshStandardMaterial({ ...textures.plaster, color: 0xfff0dd }),
   );
+  ceiling.geometry.attributes.uv.array.forEach(
+    (v, i, uv) => (uv[i] = v * (i % 2 ? 6 : 10)),
+  );
+  ceiling.material.normalScale.setScalar(0.1);
   ceiling.position.set(0, 2.46, -1);
   suite.add(ceiling);
   const walnut = new T.MeshStandardMaterial({
@@ -109,7 +113,12 @@ export function apartment(suite, textures) {
   const lamps = [];
   for (const [x, z, h, power] of [
     [-7.9, 1.6, 2.14, 2.5],
+    [-6.3, 1.94, -5.17, 2.3],
     [7.9, 1.6, 2.14, 2.5],
+    [5.7, 1.15, 1.46, 0.83],
+    [10.1, 1.15, 1.46, 0.83],
+    [0, -2.13, 1.52, 1.45],
+    [-3.42, 1.88, 3.15, 0.77],
     [0, 2.83, 1.65, 1.35],
     [0, -3.9, 2.1, 3.1],
     [7.9, -4.6, 2.1, 2.5],
