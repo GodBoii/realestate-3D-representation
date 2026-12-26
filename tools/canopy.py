@@ -29,7 +29,7 @@ for name in ["sunset", "day"]:
 
 def append(asset, names):
     with bpy.data.libraries.load(str(cache / (asset + ".blend")), link=False) as (
-        src,
+        _src,
         dest,
     ):
         dest.objects = names
