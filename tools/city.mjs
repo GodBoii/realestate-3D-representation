@@ -3,16 +3,18 @@ import { createGunzip } from "node:zlib";
 import { createInterface } from "node:readline";
 import geojsonvt from "geojson-vt";
 import pbf from "vt-pbf";
+const east = process.argv.includes("--east");
+const directory = east ? "tools/exterior-cache/east" : "public/city";
 const features = [],
   nearby = [];
-for (const file of ["city", "south"])
+for (const file of east ? ["navi"] : ["city", "south"])
   for await (const line of createInterface({
     input: createReadStream("tools/" + file + ".gz").pipe(createGunzip()),
   })) {
     const f = JSON.parse(line),
       ring = f.geometry.coordinates[0],
       [x, y] = ring[0];
-    if (x < 72.76 || x > 72.99 || y < 18.88 || y > 19.28) continue;
+    if (!east && (x < 72.76 || x > 72.99 || y < 18.88 || y > 19.28)) continue;
     const points = ring.map(([lon, lat]) => [
       Math.round((lon - 72.8163) * 105260),
       Math.round((19.01062 - lat) * 111320),
@@ -25,7 +27,8 @@ for (const file of ["city", "south"])
       3 *
       Math.round(
         Math.min(
-          39,
+          // Broad roofs often cover stations, malls or warehouses.
+          east && size > 3500 ? 8 : 39,
           1 +
             Math.sqrt(size) *
               (0.08 + 0.38 * Math.abs(Math.sin(x * 104753 + y * 94713))),
@@ -36,17 +39,17 @@ for (const file of ["city", "south"])
     const dist = Math.hypot(...points[0]);
     if (dist < 1600 && dist > 38 && size > 40) nearby.push([h, points]);
   }
-writeFileSync("public/context.json", JSON.stringify(nearby));
+if (!east) writeFileSync("public/context.json", JSON.stringify(nearby));
 const index = new geojsonvt(
   { type: "FeatureCollection", features },
   { maxZoom: 14, tolerance: 0.5, extent: 8192 },
 );
-mkdirSync("public/city", { recursive: true });
-for (let x = 11502; x <= 11514; x++)
+mkdirSync(directory, { recursive: true });
+for (let x = east ? 11513 : 11502; x <= (east ? 11521 : 11514); x++)
   for (let y = 7296; y <= 7317; y++) {
     const tile = index.getTile(14, x, y);
     writeFileSync(
-      "public/city/" + x + "-" + y + ".pbf",
+      directory + "/" + x + "-" + y + ".pbf",
       tile
         ? pbf.fromGeojsonVt({ mass: tile }, { version: 2, extent: 8192 })
         : new Uint8Array(),
