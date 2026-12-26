@@ -195,7 +195,7 @@ export function workshop(id, textures) {
       for (let j = 0; j < 5; j++)
         box(
           accent,
-          x - Math.sin(angle) * 0.001 + 0.19 * Math.sin(angle),
+          x + 0.19 * Math.sin(angle),
           0.603 + j * 0.107,
           z + 0.19 * Math.cos(angle),
           0.49,
@@ -265,8 +265,19 @@ export function workshop(id, textures) {
     box(dark, x, 0.78, z, 1.94, 0.12, count * 1.08, 0.055);
     reflection(shell, "floor", 1.87, count * 1.08 - 0.09, x, 0.842, z);
     box(gold, x, 0.742, z, 1.95, 0.014, count * 1.08, 0.006);
-    for (const a of [-1, 1])
-      box(gold, x + a * 1.1, 2.99, z, 0.014, 0.62, 0.014);
+    for (const a of [-1, 1]) {
+      box(gold, x + a * 1.1, 2.76, z, 0.038, 0.065, count * 1.08);
+      for (const k of [-1, 1])
+        box(
+          gold,
+          x + a * 1.1,
+          2.99,
+          z + k * (count - 1) * 0.54,
+          0.014,
+          0.62,
+          0.014,
+        );
+    }
     for (const k of [-1, 1]) {
       box(wood, x, 0.36, z + k * count * 0.35, 1.45, 0.72, 0.24);
       for (let i = 0; i < count; i++) {
