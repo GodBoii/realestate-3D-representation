@@ -1,3 +1,4 @@
+import { details } from "./room-details.js";
 import { floorFinish, contactLayer } from "./finishes.js";
 import { reflection } from "./reflections.js";
 import { poolWater } from "./shared-floor.js";
@@ -299,7 +300,13 @@ export function fitOut(b, level, textures, sky) {
       }
     }
     sofa(0, -4.99, 3.36);
-    round(stone, 0, 0.32, -3.46, 0.58, 0.63);
+    round(wood, 0, 0.215, -3.46, 0.355, 0.42, 0.42);
+    round(stone, 0, 0.458, -3.46, 0.58, 0.068);
+    round(dark, 0, 0.508, -3.46, 0.29, 0.032);
+    for (const k of [-1, 1]) {
+      round(linen, k * 0.13, 0.588, -3.46, 0.076, 0.13);
+      round(dark, k * 0.13, 0.654, -3.46, 0.063, 0.004);
+    }
     block(0, -3.46, 1.15, 1.15);
     bed(-6, 0.06);
     lounge(0.2, 0.03);
@@ -308,7 +315,7 @@ export function fitOut(b, level, textures, sky) {
     room("Private terrace", -3.9, -2.55, 0, -5);
     room("Living room", 1.57, 4.5, 0, 0);
     room("Garden bedroom", -4.6, 3.7, -6, 0);
-    room("Kitchen & dining", 4.48, 3.53, 6, 1);
+    room("Kitchen & dining", 4.33, -0.89, 6.1, 3.55);
   } else if (id === "haven") {
     screen(-2.6, -5.5, 4);
     bed(-2.32, -3.99);
@@ -319,7 +326,7 @@ export function fitOut(b, level, textures, sky) {
     dining(2.67, 3.23);
     plant(4.12, -0.4);
     room("Tatami suite", -1.25, 0.38, -2.32, -4);
-    room("Soaking room", 1.85, -1.05, 2.6, -4);
+    room("Soaking room", 0.68, -2.95, 2.6, -4);
     room("Tea table", 0.54, 1.3, 2.7, 3.3);
   } else {
     const split = id === "pearl" ? 2 : -2,
@@ -354,6 +361,7 @@ export function fitOut(b, level, textures, sky) {
     room("Bath", k * 4.98, 4.7, k * 6.5, 1.8);
     room("Breakfast room", -k * 2.63, 4.3, -k * 5.66, 2.81);
   }
+  details(kit, id, level, X, outdoor, bridge);
   kit.finish();
   contactLayer(scene, barriers, width, bridge);
   const clear = (x, z, padding = 0.19) =>
