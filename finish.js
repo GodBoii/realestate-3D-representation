@@ -1,3 +1,4 @@
+import { detailing } from "./detailing.js";
 import { houseplants } from "./landscape.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -396,6 +397,8 @@ export function furnishings(suite, textures) {
   fabric.color.multiplyScalar(1.44);
   const glow = new T.MeshBasicMaterial({ color: 0xffeaba });
   function add(g, x, y, z, m) {
+    if (m.map === textures.oak.map || m.map === textures.linen.map)
+      project(g, m === fabric ? 1.6 : 0.65);
     const mesh = new T.Mesh(g, m);
     mesh.position.set(x, y, z);
     suite.add(mesh);
@@ -444,8 +447,8 @@ export function furnishings(suite, textures) {
       0.64,
       0.23,
       new T.MeshStandardMaterial({
-        color: [0x9b5128, 0xf1dabc, 0xc29963, 0x693828, 0xe7d6b8][i],
-        normalMap: textures.cloth.normalMap,
+        color: [0x984521, 0xf1dabc, 0xb88953, 0x633a2b, 0xe7d6b8][i],
+        ...textures.linen,
       }),
     );
     cushion.rotation.set(-0.31, 0.12 * Math.cos(i), 0.1 * Math.sin(i * 2));
@@ -457,14 +460,6 @@ export function furnishings(suite, textures) {
     [7.9, -4.6],
   ]) {
     soft(x, 0.71, z, 3.25, 0.31, 3.37, fabric);
-    const throwMat = new T.MeshStandardMaterial({
-      color: 0xa47d54,
-      normalMap: textures.cloth.normalMap,
-      roughness: 0.93,
-    });
-    soft(x, 0.875, z + 0.93, 3.32, 0.076, 1.1, throwMat);
-    for (const a of [-1, 1])
-      soft(x + 1.632 * a, 0.64, z + 0.93, 0.065, 0.47, 1.08, throwMat);
     soft(x, 1.69, z - 1.58, 1.41, 0.72, 0.028, brass);
     soft(
       x,
@@ -617,6 +612,7 @@ export function furnishings(suite, textures) {
     );
     bolster.rotation.set(-0.16, side * 0.42, side * 0.14);
   }
+  detailing(suite, textures);
   houseplants(suite);
   // Inset hob, basin and tap on the island, place settings at the dining table.
   const enamel = new T.MeshStandardMaterial({
