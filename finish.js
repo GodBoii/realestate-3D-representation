@@ -128,7 +128,7 @@ const fragmentShader = `
 varying vec3 P,N;
 #ifdef CITY
 varying vec2 building;
-uniform sampler2D bays;
+uniform sampler2D bays,relief,roughnessMap,daySky;
 #else
 uniform samplerCube contextMap;
 uniform float captured;
@@ -139,10 +139,12 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec3 n=normalize(N),look=normalize(P-cameraPosition),r=reflect(look,n);
  float shadow=getShadowMask();
- vec2 sphere=vec2(fract(atan(r.z,r.x)*.159155+.116),asin(clamp(r.y,-1.,1.))*.31831+.5);
+ vec2 sphere=vec2(fract(atan(r.z,r.x)*.159155+.5),asin(clamp(r.y,-1.,1.))*.31831+.5);
  vec3 reflection=texture2D(sky,sphere).rgb*(1.-.87*night);
+ reflection/=(.94+.7*reflection);
  float u=abs(n.z)>.65?P.x:P.z;
  #ifdef CITY
+ reflection=mix(reflection,texture2D(daySky,sphere).rgb,day);
  float seed=building.x;
  float style=seed>.83?2.:seed>.55?3.:seed>.29?1.:0.;
  float tall=step(97.,building.y);
@@ -155,8 +157,16 @@ void main(){
  vec3 finish=textureGrad(bays,st,dFdx(grid)/16.,dFdy(grid)/16.).rgb;
  float q=hash(floor(grid)+seed);
  vec3 face=gl_FrontFacing?n:-n;
- float direct=shadow*max(0.,dot(face,normalize(directionalLights[0].direction*mat3(viewMatrix))));
- vec3 weather=texture2D(masonry,vec2(along,P.y)*.074).rgb;
+ vec2 surfaceUV=(abs(n.y)>.6?P.xz:vec2(along,P.y))*.24;
+ vec3 tangent=abs(n.y)>.6?vec3(1.,0.,0.):vec3(-n.z,0.,n.x);
+ vec3 up=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.);
+ vec2 slope=texture2D(relief,surfaceUV).xy*2.-1.;
+ float rough=texture2D(roughnessMap,surfaceUV).g;
+ vec3 micro=normalize(face+.32*(tangent*slope.x+up*slope.y));
+ vec3 sunDir=normalize(directionalLights[0].direction*mat3(viewMatrix));
+ float direct=shadow*max(0.,dot(micro,sunDir));
+ float sheen=pow(max(0.,dot(micro,normalize(sunDir-look))),mix(80.,6.,rough))*(1.-rough);
+ vec3 weather=texture2D(masonry,surfaceUV).rgb;
  vec3 tint=mix(vec3(.89,.84,.78),vec3(.66,.8,.84),fract(seed*11.));
  vec3 skyLight=mix(vec3(.34,.38,.52),vec3(.58,.68,.8),day)*(1.-.91*night);
  vec3 sunLight=mix(vec3(1.27,.68,.36),vec3(1.52,1.39,1.24),day)*(1.-.98*night);
@@ -176,6 +186,7 @@ void main(){
  }else{
    col*=.69+.31*smoothstep(.0,.67,building.y-P.y);
  }
+ col+=.26*sheen*sunLight*direct;
  col*=mix(.37,1.,smoothstep(-7.,13.,P.y));
  float distanceToEye=length(P-cameraPosition);
  vec3 haze=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),day);
@@ -230,6 +241,9 @@ export function finishTower(tower, blocks, sky, textures, probe) {
     bays: { value: sample("bays.jpg", true) },
     fade: { value: 1 },
     masonry: { value: textures.concrete.map },
+    relief: { value: textures.concrete.normalMap },
+    roughnessMap: { value: textures.concrete.roughnessMap },
+    daySky: { value: probe.daylight },
     bed: { value: sample("r11.webp", true) },
     kitchen: { value: sample("r21.webp", true) },
     rooms: { value: sample("r01.webp", true) },
