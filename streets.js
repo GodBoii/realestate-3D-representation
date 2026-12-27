@@ -116,7 +116,22 @@ export const streets = [
     filter: ["<=", h, 400],
     paint: {
       "fill-color": "#0a1521",
-      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.18, 17, 0.35],
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.14, 17, 0.29],
+    },
+  },
+  {
+    id: "penumbra",
+    type: "line",
+    source: "city",
+    "source-layer": "shadow",
+    minzoom: 15,
+    filter: ["<=", h, 400],
+    layout: { "line-join": "round" },
+    paint: {
+      "line-color": "#081323",
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 17, 0.2],
+      "line-width": ramp(15, 0.8, 19, 12),
+      "line-blur": ramp(15, 1, 19, 10),
     },
   },
   extrusion("piers", "pier", "#ada79c"),
@@ -128,10 +143,10 @@ export const streets = [
       "fill-extrusion-base": ["coalesce", ["get", "b"], 0],
       "fill-extrusion-height": ["-", h, 0.5],
       "fill-extrusion-color": "#c8b99e",
-      "fill-extrusion-ambient-occlusion-wall-intensity": 0.65,
-      "fill-extrusion-ambient-occlusion-wall-radius": 8,
-      "fill-extrusion-ambient-occlusion-ground-radius": 5,
-      "fill-extrusion-ambient-occlusion-ground-intensity": 0.48,
+      "fill-extrusion-ambient-occlusion-wall-intensity": 0.57,
+      "fill-extrusion-ambient-occlusion-wall-radius": 6,
+      "fill-extrusion-ambient-occlusion-ground-radius": 3.5,
+      "fill-extrusion-ambient-occlusion-ground-intensity": 0.56,
     },
   },
   extrusion(
@@ -196,6 +211,18 @@ export function finishWalls(map) {
     ["bronze", "#c8b090", "#5f5851", true],
   ]) {
     rect(stone, 0, 0, 128, 64);
+    // Fixed mineral grain keeps the atlas stable across style reloads.
+    const render = ctx.getImageData(0, 0, 128, 64);
+    for (let i = 0; i < render.data.length; i += 4) {
+      const x = (i / 4) % 128,
+        y = Math.floor(i / 512);
+      const grain = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      const streak =
+        4 * Math.cos((x * Math.PI) / 8 + Math.sin((y * Math.PI) / 32));
+      const delta = (grain - Math.floor(grain) - 0.5) * 19 + streak;
+      for (let c = 0; c < 3; c++) render.data[i + c] += delta;
+    }
+    ctx.putImageData(render, 0, 0);
     for (let y = 0; y < 64; y += 16) {
       const reflection = ctx.createLinearGradient(0, y, 0, y + 16);
       reflection.addColorStop(0, glass);
@@ -207,6 +234,15 @@ export function finishWalls(map) {
         const left = x + Math.floor((16 - w) / 2);
         const height = curtain ? 15 : 10;
         rect(reflection, left, y + 1, w, height);
+        // A continuous reflected skyline across adjoining curtain-wall bays.
+        if (curtain) {
+          const horizon = y + 7 + Math.round(2 * Math.sin((x * Math.PI) / 64));
+          rect("#d5edff52", left, horizon - 1, w, 1);
+          for (let j = 0; j < w; j += 3) {
+            const top = horizon - ((x * 5 + j * 3 + y) % 5);
+            rect("#12263855", left + j, top, Math.min(w - j, 3), y + 16 - top);
+          }
+        }
         const recess = ctx.createLinearGradient(left, y, left + w, y);
         recess.addColorStop(0, "#09172a96");
         recess.addColorStop(0.22, "#14233925");
