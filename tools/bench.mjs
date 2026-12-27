@@ -31,7 +31,6 @@ try {
   await p.mouse.up();
   console.log("24 drag events", Date.now() - t);
   await run("plan");
-  await run("room");
   await run("walk");
 } finally {
   await b.close();
