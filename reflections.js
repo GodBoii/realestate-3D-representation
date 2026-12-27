@@ -1,9 +1,33 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { courses } from "./finishes.js";
+
+// Water shading and the reflected camera must bend at the same crests.
+export const poolWaves = `
+  vec3 ripple(vec2 p,float t){
+    vec3 wave=vec3(0.);
+    for(int i=0;i<7;i++){
+      float k=float(i);
+      vec2 dir=vec2(cos(k*2.4),sin(k*2.4));
+      float a=dot(p,dir)*(5.+k*k)+t*(.9+k*.31)+sin(p.x*2.+k+t);
+      float visibility=1.-smoothstep(.8,3.14,fwidth(a));
+      wave+=visibility*vec3(dir*cos(a)*.012,sin(a));
+    }
+    return wave;
+  }`;
 
 // Only reflect the local model. Open sky pixels remain transparent, revealing
 // the environment lighting or pool shader underneath the reflection.
-export function reflection(group, kind, width, depth, x, y, z, oval = false) {
+export function reflection(
+  group,
+  kind,
+  width,
+  depth,
+  x,
+  y,
+  z,
+  { oval = false, surface, planks } = {},
+) {
   const mirror = kind === "mirror",
     water = kind === "water";
   const geometry = oval
@@ -26,6 +50,12 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
           gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
         }`,
       fragmentShader: `
+        #ifdef WATER
+          ${poolWaves}
+        #endif
+        #ifdef INLAID
+          uniform sampler2D finishMap, grainMap;
+        #endif
         uniform sampler2D tDiffuse;
         uniform float phase;
         varying vec4 reflected;
@@ -33,22 +63,37 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
         void main(){
           vec2 p=reflected.xy/reflected.w;
           vec3 view=normalize(cameraPosition-point);
-          float grazing=pow(1.-abs(view.y),3.);
+          float grazing=pow(max(0.,1.-abs(view.y)),3.);
+          float wear=.4;
+          float coverage=1.;
+          #ifdef INLAID
+            vec2 floorXZ=point.xz;
+            ${courses(planks)}
+            vec2 base=floorXZ*.43;
+            vec2 dx=dFdx(base),dy=dFdy(base);
+            wear=textureGrad(finishMap,base+offsetUV,dx,dy).g;
+            vec2 tilt=textureGrad(grainMap,base+offsetUV,dx,dy).rg*2.-1.;
+            p+=tilt*.004;
+            coverage=(1.-joint)*mix(1.18,.52,wear);
+          #endif
           #ifdef WATER
-            p+=.003*vec2(sin(21.*point.z+phase+sin(13.*point.x)),cos(31.*point.x+phase*1.3+sin(8.*point.z)));
+            vec2 slope=ripple(point.xz,phase).xy;
+            vec3 n=normalize(vec3(slope.x,1.,slope.y));
+            grazing=pow(1.-clamp(dot(n,view),0.,1.),3.);
+            p+=(mat3(viewMatrix)*vec3(slope.x,0.,slope.y)).xy*.21;
           #endif
           vec2 margin=min(p,1.-p);
           float valid=smoothstep(.0,.012,min(margin.x,margin.y));
           vec4 light=texture2D(tDiffuse,p);
           #ifdef POLISHED
             // Rough stone spreads reflected light farther with distance.
-            float spread=mix(.7,2.8,smoothstep(.5,10.,length(cameraPosition-point)));
+            float spread=mix(.5,3.1,smoothstep(.5,10.,length(cameraPosition-point)))*(.53+wear*1.35);
             vec2 d=spread/vec2(textureSize(tDiffuse,0));
             light=light*.32+.17*(texture2D(tDiffuse,p+d)+texture2D(tDiffuse,p-d)+texture2D(tDiffuse,p+vec2(d.x,-d.y))+texture2D(tDiffuse,p+vec2(-d.x,d.y)));
           #endif
           float strength=.9;
           #ifdef POLISHED
-            strength=.085+.28*grazing;
+            strength=coverage*(.095+.31*grazing);
           #endif
           #ifdef WATER
             strength=.16+.48*grazing;
@@ -59,6 +104,11 @@ export function reflection(group, kind, width, depth, x, y, z, oval = false) {
     },
   });
   plane.material.defines = water ? { WATER: 1 } : mirror ? {} : { POLISHED: 1 };
+  if (surface?.roughnessMap && surface.normalMap) {
+    plane.material.defines.INLAID = 1;
+    plane.material.uniforms.finishMap = { value: surface.roughnessMap };
+    plane.material.uniforms.grainMap = { value: surface.normalMap };
+  }
   plane.material.transparent = true;
   plane.material.depthWrite = false;
   plane.position.set(x, y, z);
