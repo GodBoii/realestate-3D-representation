@@ -11,10 +11,10 @@ export function offSite([, , [ring]]) {
     zs = ring.map((p) => p[1]);
   return !sites.some(
     ({ x, z }) =>
-      Math.min(...xs) < x + 18 &&
-      Math.max(...xs) > x - 18 &&
-      Math.min(...zs) < z + 16 &&
-      Math.max(...zs) > z - 16,
+      Math.min(...xs) < x + 21 &&
+      Math.max(...xs) > x - 21 &&
+      Math.min(...zs) < z + 19 &&
+      Math.max(...zs) > z - 18,
   );
 }
 
