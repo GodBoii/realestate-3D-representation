@@ -1,10 +1,12 @@
+import { coastalLight } from "./coastal-light.js";
 import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
 import { landmarks, offSite } from "./landmarks.js";
 import { buildingDetails } from "./city-detail.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
-import { atmosphere } from "./atmosphere.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { atmosphere, radiance, seaBreeze } from "./atmosphere.js";
 import { water } from "./water.js";
 import { streets } from "./tower-roads.js";
 import { surfaces, finishTower } from "./finish.js";
@@ -17,7 +19,6 @@ export async function build(root, onSelect, enter) {
   const [
     { scene: tower },
     site,
-    sky,
     { scene: furnished },
     dusk,
     daylight,
@@ -29,10 +30,9 @@ export async function build(root, onSelect, enter) {
       if (!r.ok) throw Error("Worli geometry unavailable: " + r.status);
       return r.json();
     }),
-    new T.TextureLoader().loadAsync("/sky.webp"),
     new GLTFLoader().loadAsync("/home.glb"),
-    new T.TextureLoader().loadAsync("/sunset-sky.jpg"),
-    new T.TextureLoader().loadAsync("/day-sky.jpg"),
+    new HDRLoader().loadAsync("/sunset.hdr"),
+    new HDRLoader().loadAsync("/day.hdr"),
     new GLTFLoader().loadAsync("/shrubs.glb"),
     fetch("/groves.json").then((r) => {
       if (!r.ok) throw Error("Tree placements unavailable: " + r.status);
@@ -59,12 +59,11 @@ export async function build(root, onSelect, enter) {
   const blocks = surroundings(site.buildings);
   const base = new T.Group();
   base.add(buildingDetails(site.buildings, { mapDriveway: false }));
-  sky.mapping = T.EquirectangularReflectionMapping;
-  sky.colorSpace = T.SRGBColorSpace;
+  const environment = radiance(render, dusk, daylight);
+  const { sky } = environment;
   scene.environment = sky;
   scene.environmentIntensity = 0.6;
   for (const texture of [dusk, daylight]) {
-    texture.colorSpace = T.SRGBColorSpace;
     texture.wrapS = T.RepeatWrapping;
   }
   const dome = atmosphere(scene, dusk, daylight);
@@ -83,6 +82,7 @@ export async function build(root, onSelect, enter) {
   const home = furnished.getObjectByName("Home");
   const textures = surfaces(home);
   const facade = finishTower(tower, blocks, dusk, textures, {
+    daylight,
     texture: target.texture,
     captured,
   });
@@ -98,6 +98,7 @@ export async function build(root, onSelect, enter) {
   });
   const terrain = ground.material;
   const sea = water(base, dusk, daylight);
+  seaBreeze(base, sea.phase, dome);
   const roads = streets(
     base,
     site.roads,
@@ -106,7 +107,7 @@ export async function build(root, onSelect, enter) {
     site.curbs,
   );
   let power = 1;
-  scene.add(tower, blocks, base, sun, fill, ambient, home);
+  scene.add(tower, blocks, base, sun, sun.target, fill, ambient, home);
   const visits = propertyTour(render, scene, sky, textures);
   const tour = interior(render, home, sky, scene, textures);
   render.shadowMap.enabled = true;
@@ -122,8 +123,12 @@ export async function build(root, onSelect, enter) {
     near: 0.1,
     far: 280,
   });
-  function shadowArea(inside) {
-    const radius = inside ? 17 : 194;
+  function shadowArea(inside, site = null) {
+    // Keep the sun direction fixed when centring the shadow frustum on another plot.
+    sun.position.sub(sun.target.position);
+    sun.target.position.set(site?.x ?? 0, inside ? 0 : 36, site?.z ?? 0);
+    sun.position.add(sun.target.position);
+    const radius = inside ? 17 : 148;
     Object.assign(sun.shadow.camera, {
       left: -radius,
       right: radius,
@@ -135,7 +140,7 @@ export async function build(root, onSelect, enter) {
     render.shadowMap.needsUpdate = true;
   }
   sun.shadow.radius = 2.4;
-  sun.shadow.normalBias = 0.045;
+  sun.shadow.normalBias = 0.065;
   sun.shadow.bias = -0.0001;
   home.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
@@ -186,6 +191,7 @@ export async function build(root, onSelect, enter) {
     pins = [],
     startPoint;
   const small = () => innerWidth <= 740 || innerWidth <= innerHeight;
+  const exteriorFrame = coastalLight(render, scene, camera, sun, dome);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () =>
     property
@@ -266,12 +272,18 @@ export async function build(root, onSelect, enter) {
     captureAfter = performance.now() + 280;
     clearTimeout(refreshProbe);
     refreshProbe = setTimeout(() => {
-      if (!tower.visible || home.visible) return;
-      captureSurroundings(performance.now() + 1);
-      if (!active) tour.draw();
+      environment.update(day);
+      dirty = true;
+      if (tower.visible && !home.visible)
+        captureSurroundings(performance.now() + 1);
+      if (!active) {
+        visits.refresh();
+        tour.draw();
+      }
     }, 320);
     const night = Math.max(0, (v - 60) / 40),
       day = Math.max(0, 1 - v / 60);
+    if (day === 0 || day === 1) environment.update(day);
     dome.day.value = day;
     dome.night.value = night;
     scene.environmentIntensity = 0.65 + day * 0.4 - night * 0.48;
@@ -291,7 +303,8 @@ export async function build(root, onSelect, enter) {
     });
     sun.position.set(-270 + day * 394, 44 + day * 184, 30 + day * 142);
     if (plan) sun.position.set(-52 + day * 85, 78 + day * 46, 64);
-    sun.shadow.radius = plan ? 2.2 : 1.65;
+    sun.position.add(sun.target.position);
+    sun.shadow.radius = plan ? 3.1 : 2.9 - day * 1.15;
     for (const mat of glow)
       mat.emissive
         .copy(mat.color)
@@ -450,7 +463,8 @@ export async function build(root, onSelect, enter) {
         );
     captureSurroundings(now);
     if (controls.update() || dirty) {
-      render.render(scene, camera);
+      if (plan || tween) render.render(scene, camera);
+      else exteriorFrame(now, !reduce.matches);
       layout();
       dirty = false;
     }
@@ -462,7 +476,7 @@ export async function build(root, onSelect, enter) {
     controls.enabled = true;
     const wasPlan = plan;
     plan = mode === "plan";
-    shadowArea(plan);
+    shadowArea(plan, building);
     active = true;
     ground.load();
     size();
@@ -560,7 +574,7 @@ export async function build(root, onSelect, enter) {
       tween = dolly = null;
       plan = false;
       ground.load();
-      shadowArea(false);
+      shadowArea(false, b);
       home.visible = marker.visible = false;
       tower.visible = blocks.visible = base.visible = true;
       for (const level of floors) level.position.y = level.userData.y;
