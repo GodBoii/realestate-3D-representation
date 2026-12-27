@@ -1,5 +1,21 @@
 import * as T from "three";
 
+// Reuse a tile's offset for all three maps and the planar reflection.
+// Derivatives come from the continuous surface so grout never selects a blurry mip.
+export function courses(planks) {
+  return `
+ vec2 course=floorXZ/vec2(${planks ? "2.21,.173" : "1.25,1.25"});
+ vec2 aa=max(fwidth(course),vec2(.00001));
+ ${planks ? "course.x+=fract(sin(floor(course.y)*92.7)*239.3);" : ""}
+ vec2 cell=floor(course);
+ float seed=fract(sin(dot(cell,vec2(23.13,4.71)))*657.89);
+ vec2 offsetUV=vec2(seed,seed*.27);
+ vec2 gap=abs(fract(course)-.5);
+ vec2 groove=vec2(${planks ? ".0009,.006" : ".0018,.0018"});
+ vec2 line=smoothstep(.5-groove-aa,.5-groove+aa,gap)*min(vec2(1.),groove/aa*2.);
+ float joint=max(line.x,line.y);`;
+}
+
 // Keep the grain and joints in architectural units regardless of mesh batching.
 export function floorFinish(material, planks) {
   const floor = material.clone();
@@ -15,20 +31,26 @@ export function floorFinish(material, planks) {
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
- vec2 course=floorXZ/vec2(${planks ? "2.21,.173" : "1.25,1.25"});
- ${planks ? "course.x+=fract(sin(floor(course.y)*92.7)*239.3);" : ""}
- vec2 cell=floor(course);
- float seed=fract(sin(dot(cell,vec2(23.13,4.71)))*657.89);
- vec2 gap=abs(fract(course)-.5);
- vec2 aa=max(fwidth(course),vec2(.00001));
- vec2 groove=vec2(${planks ? ".0009,.006" : ".0018,.0018"});
- vec2 line=smoothstep(.5-groove-aa,.5-groove+aa,gap)*min(vec2(1.),groove/aa*2.);
+ ${courses(planks)}
  #ifdef USE_MAP
- diffuseColor*=texture2D(map,vMapUv+vec2(seed,seed*.27));
+ diffuseColor*=textureGrad(map,vMapUv+offsetUV,dFdx(vMapUv),dFdy(vMapUv));
  #endif
- diffuseColor.rgb*= (1.+(seed-.5)*${planks ? ".24" : ".10"})*(1.-.55*max(line.x,line.y));
+ diffuseColor.rgb*= (1.+(seed-.5)*${planks ? ".24" : ".10"})*(1.-.55*joint);
  `,
       );
+    for (const [chunk, map, uv] of [
+      ["normal_fragment_maps", "normalMap", "vNormalMapUv"],
+      ["roughnessmap_fragment", "roughnessMap", "vRoughnessMapUv"],
+    ]) {
+      const sample = `textureGrad(${map},${uv}+offsetUV,dFdx(${uv}),dFdy(${uv}))`;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        `#include <${chunk}>`,
+        T.ShaderChunk[chunk].replaceAll(`texture2D( ${map}, ${uv} )`, sample) +
+          (map === "roughnessMap"
+            ? "\nroughnessFactor=mix(roughnessFactor,.84,joint);"
+            : ""),
+      );
+    }
   };
   floor.customProgramCacheKey = () => (planks ? "oak-board" : "stone-slab");
   return floor;
