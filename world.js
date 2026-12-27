@@ -100,7 +100,7 @@ export async function build(root, onSelect, enter) {
     if (!active) tour.draw();
   });
   const terrain = ground.material;
-  const sea = water(base, dusk, daylight);
+  const sea = water(base, dusk, daylight, dome.solar);
   seaBreeze(base, sea.phase, dome);
   const roads = streets(
     base,
@@ -212,7 +212,7 @@ export async function build(root, onSelect, enter) {
       const bearing = {
         pearl: [-1, 0.52, -0.36],
         saffron: [-0.46, 0.64, 1],
-        canopy: [-0.72, 0.46, 1],
+        canopy: [-1, 0.42, 0.26],
         meridian: [-0.42, 0.38, 1],
         haven: [0.26, 0.39, 1],
       };
@@ -220,7 +220,7 @@ export async function build(root, onSelect, enter) {
         .setLength(distance)
         .add(focus());
     }
-    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-20, 34, 207);
+    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(207, 38, 32);
     const distance = plan
       ? Math.max(45, (small() ? 46 : 68) / camera.aspect)
       : Math.max(small() ? 318 : 248, 56 / camera.aspect);
@@ -280,7 +280,7 @@ export async function build(root, onSelect, enter) {
     captureAfter = performance.now() + 280;
     clearTimeout(refreshProbe);
     refreshProbe = setTimeout(() => {
-      environment.update(day);
+      environment.update(day, night);
       dirty = true;
       if (tower.visible && !home.visible)
         captureSurroundings(performance.now() + 1);
@@ -291,7 +291,7 @@ export async function build(root, onSelect, enter) {
     }, 320);
     const night = Math.max(0, (v - 60) / 40),
       day = Math.max(0, 1 - v / 60);
-    if (day === 0 || day === 1) environment.update(day);
+    if (day === 1 || night === 1 || v === 60) environment.update(day, night);
     dome.day.value = day;
     dome.night.value = night;
     scene.environmentIntensity = 0.65 + day * 0.4 - night * 0.48;
@@ -310,9 +310,14 @@ export async function build(root, onSelect, enter) {
         o.material.lightMapIntensity = 3.8 + night * 2 - day * 2.6;
     });
     sun.position.set(-270 + day * 394, 44 + day * 184, 30 + day * 142);
+    dome.solar.value.copy(sun.position).normalize();
     if (plan) sun.position.set(-52 + day * 85, 78 + day * 46, 64);
     sun.position.add(sun.target.position);
-    sun.shadow.radius = plan ? 3.1 : 2.9 - day * 1.15;
+    // Keep the filter width in world units as the shadow camera changes scale.
+    const penumbra = plan ? 0.05 : 0.46 - 0.25 * day + 0.09 * night;
+    sun.shadow.radius =
+      (penumbra * sun.shadow.mapSize.x) / (2 * sun.shadow.camera.right);
+    sun.shadow.normalBias = plan ? 0.012 : 0.058;
     for (const mat of glow)
       mat.emissive
         .copy(mat.color)
