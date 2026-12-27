@@ -42,6 +42,7 @@ export function landmarks(base, glow, textures) {
     [oak, "oak"],
     [clay, "plaster"],
   ]) {
+    if (!textures) continue;
     Object.assign(m, textures[kind]);
     m.normalScale.setScalar(0.29);
     m.onBeforeCompile = (shader) => {
@@ -425,4 +426,29 @@ export function landmarks(base, glow, textures) {
         group.add(mesh);
       }
   }
+}
+
+// The map origin is street level. The orbit scene starts at Aurelia's podium.
+export function propertyPicker(base, streetY) {
+  base.updateWorldMatrix(true, true);
+  const targets = sites.map((building) => {
+    const model = base.getObjectByName(building.id);
+    return { building, model, bounds: new T.Box3().setFromObject(model) };
+  });
+  return (ray, only) => {
+    let nearest;
+    for (const { building, model, bounds } of targets) {
+      if (only && only !== building) continue;
+      if (!ray.ray.intersectsBox(bounds)) continue;
+      const hit = ray.intersectObject(model)[0];
+      if (!hit || (nearest && hit.distance >= nearest.distance)) continue;
+      const level = Math.floor((hit.point.y - streetY) / 4) + 1;
+      nearest = {
+        building,
+        distance: hit.distance,
+        level: T.MathUtils.clamp(level, 1, building.levels),
+      };
+    }
+    return nearest;
+  };
 }
