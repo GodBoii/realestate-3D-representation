@@ -2,6 +2,7 @@
 
 import json
 import math
+import subprocess
 from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
@@ -52,6 +53,38 @@ for p in [
     (60.33, -254.79),
 ]:
     assert p in connected and len(neighbors[p]) >= 2, ("Broken approach", p)
+
+# Check the same property coordinates used by the map, overview and room views.
+properties = json.loads(
+    subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            "import {buildings} from './buildings.js'; console.log(JSON.stringify(buildings))",
+        ]
+    )
+)
+land = geo.union_all([geo.Polygon(p[0], p[1:]).buffer(0) for p in site["land"]])
+streets = geo.STRtree(
+    [
+        geo.LineString(path).buffer(width / 2 + 1.6)
+        for width, layer, path in site["roads"]
+        if layer >= 0
+    ]
+)
+plots = []
+for building in properties:
+    x, z = building["x"], building["z"]
+    # Include the stoop and a margin around each podium.
+    plot = geo.box(x - 20, z - 17, x + 20, z + 18)
+    assert land.contains(plot), ("Off land", building["name"])
+    assert not len(streets.query(plot, predicate="intersects")), (
+        "Property over street or curb",
+        building["name"],
+    )
+    assert all(plot.disjoint(other) for other in plots), ("Overlapping plot", building["name"])
+    plots.append(plot)
 
 index = geo.STRtree(roads)
 for x, _, z, *_other in json.loads(Path("public/groves.json").read_text()):
