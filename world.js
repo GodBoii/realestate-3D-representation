@@ -1,5 +1,4 @@
 import { buildingDetails } from "./city-detail.js";
-import { overviewLayout, splitPlots } from "./overview.js";
 import { coastalLight } from "./coastal-light.js";
 import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
@@ -60,10 +59,9 @@ export async function build(root, onSelect, enter) {
   const fill = new T.DirectionalLight(0xbfe0ff, 1.2);
   fill.position.set(60, 35, -30);
   site.buildings = site.buildings.filter(offSite);
-  const { permanent, displaced } = splitPlots(site.buildings);
-  const blocks = surroundings(permanent);
+  const blocks = surroundings(site.buildings);
   const base = new T.Group();
-  base.add(buildingDetails(permanent, { mapDriveway: false }));
+  base.add(buildingDetails(site.buildings, { mapDriveway: false }));
   const environment = radiance(render, dusk, daylight);
   const { sky } = environment;
   scene.environment = sky;
@@ -156,9 +154,8 @@ export async function build(root, onSelect, enter) {
     .sort((a, b) => a.position.y - b.position.y);
   const glow = new Set();
   const tooltip = floorTooltip(root, canvas);
-  let pickProperty;
   landmarks(base, glow, textures);
-  const arrange = overviewLayout(base, blocks, displaced);
+  const pickProperty = propertyPicker(base, -podium);
   let overview = false;
   forecourts(base, site, textures, glow);
   floors.forEach((f) => {
@@ -199,14 +196,14 @@ export async function build(root, onSelect, enter) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () =>
     overview
-      ? new T.Vector3(50, 60, -28)
+      ? new T.Vector3(55, 42, -30)
       : property
         ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
         : new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
     if (overview)
-      return new T.Vector3(-0.45, 0.17, 1)
-        .setLength(Math.max(365, (small() ? 326 : 505) / camera.aspect))
+      return new T.Vector3(-0.08, 0.27, 1)
+        .setLength(Math.max(470, (small() ? 446 : 722) / camera.aspect))
         .add(focus());
     if (property) {
       const distance =
@@ -223,7 +220,7 @@ export async function build(root, onSelect, enter) {
         .setLength(distance)
         .add(focus());
     }
-    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-87, 34, 191);
+    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(-20, 34, 207);
     const distance = plan
       ? Math.max(45, (small() ? 46 : 68) / camera.aspect)
       : Math.max(small() ? 318 : 248, 56 / camera.aspect);
@@ -240,7 +237,7 @@ export async function build(root, onSelect, enter) {
       w,
       h,
     );
-    if (overview) controls.maxDistance = Math.max(600, 540 / camera.aspect);
+    if (overview) controls.maxDistance = Math.max(650, 750 / camera.aspect);
     render.setPixelRatio(Math.min(devicePixelRatio, 1.65));
     render.setSize(w, h);
     dirty = true;
@@ -482,8 +479,6 @@ export async function build(root, onSelect, enter) {
   }
   function start(mode, n, holder, names, building) {
     overview = mode === "home";
-    arrange(overview);
-    pickProperty = propertyPicker(base, -podium);
     property = building;
     cancelAnimationFrame(frame);
     tour.stop();
@@ -530,7 +525,7 @@ export async function build(root, onSelect, enter) {
       if (overview) camera.position.copy(eye()).add(new T.Vector3(-17, 9, -5));
       else if (property)
         camera.position.copy(eye()).add(new T.Vector3(-30, 16, 8));
-      else camera.position.set(-162, 93, 217);
+      else camera.position.set(-63, 93, 250);
       controls.target.copy(focus());
     }
     controls.enabled = false;
@@ -644,10 +639,7 @@ export async function build(root, onSelect, enter) {
     },
     stop() {
       tooltip.hide();
-      if (overview) {
-        arrange(false);
-        overview = false;
-      }
+      overview = false;
       visits.stop();
       tour.stop();
       active = false;
