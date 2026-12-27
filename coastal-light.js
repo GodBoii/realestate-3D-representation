@@ -52,8 +52,8 @@ export function coastalLight(renderer, scene, camera, sun, dome) {
       float occlusion=0.;
       for(int i=0;i<4;i++){
         vec2 delta=axis*(.3+.22*float(i))*radius/size;
-        vec3 a=unproject(st+delta,texture2D(depthMap,st+delta).r)-p;
-        vec3 b=unproject(st-delta,texture2D(depthMap,st-delta).r)-p;
+        vec3 a=unproject(st+delta,textureLod(depthMap,st+delta,0.).r)-p;
+        vec3 b=unproject(st-delta,textureLod(depthMap,st-delta,0.).r)-p;
         float bend=dot(normalize(a),normalize(b));
         float toward=dot(a+b,normalize(eye-p));
         occlusion+=smoothstep(-.96,.45,bend)*smoothstep(.01,.3,toward)
