@@ -463,7 +463,7 @@ export async function build(root, onSelect, enter) {
         );
     captureSurroundings(now);
     if (controls.update() || dirty) {
-      if (plan || tween) render.render(scene, camera);
+      if (plan || tween?.fromPlan) render.render(scene, camera);
       else exteriorFrame(now, !reduce.matches);
       layout();
       dirty = false;
