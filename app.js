@@ -316,10 +316,10 @@ function prepareWorld() {
   return (loading ??= import("./world.js").then((m) =>
     m.build(
       $("#model"),
-      (level) => {
+      (level, building) => {
         if (mode === "home") {
-          floor = level;
-          show("tower");
+          if (building === buildings[0] && level && level !== 15) floor = level;
+          visitBuilding(building);
         } else changeFloor(level);
       },
       (index) => show("walk", index),
