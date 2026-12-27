@@ -2,7 +2,6 @@ import { windowLight } from "./window-light.js";
 import * as T from "three";
 import { entrance } from "./entrance.js";
 import { featured, fitOut, specials } from "./suites.js";
-import { podium } from "./location.js";
 
 // Find a walking route on the same clearance field used for manual movement.
 export function route(clear, start, end) {
@@ -239,16 +238,12 @@ export function propertyTour(renderer, city, sky, textures) {
     outside.aspect = aspect;
     outside.fov = cam.fov;
     outside.updateProjectionMatrix();
-    const { x, z, id } = building;
-    const turn = id === "pearl" ? Math.PI / 2 : id === "meridian" ? -2.35 : 0;
+    const { turn, origin } = fit;
     outside.rotation.set(pitch, yaw + turn, 0, "YXZ");
     outside.position
       .copy(cam.position)
       .applyAxisAngle(new T.Vector3(0, 1, 0), turn);
-    outside.position.x += x + (id === "haven" && !fit.bridge ? -12 : 0);
-    outside.position.z += z;
-    outside.position.y +=
-      4 * (level - 1) - podium + (id === "pearl" && level === 21 ? 4.38 : 0.58);
+    outside.position.add(origin);
     renderer.render(city, outside);
     renderer.autoClear = false;
     try {
