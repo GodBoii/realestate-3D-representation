@@ -23,7 +23,7 @@ subprocess.run(
         "-frames:v",
         "360",
         "-vf",
-        "scale=1920:1080:flags=lanczos:out_color_matrix=bt709,format=yuv420p,eq=contrast=1.055:saturation=1.08",
+        "scale=1920:1080:flags=lanczos:out_color_matrix=bt709,format=yuv420p",
         "-colorspace",
         "bt709",
         "-color_primaries",
