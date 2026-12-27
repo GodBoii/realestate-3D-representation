@@ -104,6 +104,191 @@ export function details(kit, id, level, X, outdoor, bridge) {
       );
     }
   }
+  // Fitted pieces stay above existing furniture or against the room perimeter.
+  function lantern(x, z, y, r, top) {
+    round(gold, x, (top + y) / 2, z, 0.007, top - y);
+    const shade = new T.SphereGeometry(r, 32, 20).scale(1, 1.23, 1);
+    part(glow, shade, x, y, z);
+    for (let i = -4; i <= 4; i++) {
+      const band = r * Math.sqrt(1 - (i * 0.21) ** 2);
+      part(
+        wood,
+        new T.TorusGeometry(band, 0.006, 5, 32).rotateX(Math.PI / 2),
+        x,
+        y + i * 0.258 * r,
+        z,
+      );
+    }
+    round(gold, x, y - 1.22 * r, z, r * 0.25, 0.047);
+  }
+  if (id === "pearl") {
+    if (outdoor) {
+      for (const side of [-1, 1]) {
+        const x = 5.65 * side;
+        lantern(x - side * 1.21, 2.29, 2.12, 0.19, 2.79);
+        wash(x - side * 1.21, 1.88, 2.29);
+        for (let j = 0; j < 3; j++) {
+          const a = x + (j - 1) * 0.78;
+          for (let i = 0; i < 6; i++)
+            box(accent, a + i * 0.032, 0.655, 3.1, 0.013, 0.011, 0.48);
+        }
+      }
+    } else if (level > 1) {
+      // Floating shell pendants and a satin brass tide line over the bed.
+      for (let i = -13; i <= 13; i++) {
+        const x = 5.54 + i * 0.146;
+        const y = 2.23 + 0.26 * Math.sin(i * 0.25) + 0.08 * Math.cos(i * 0.61);
+        round(gold, x, (y + 3.3) / 2, -5.39, 0.005, 3.3 - y);
+        part(
+          i % 5 === 0 ? glow : linen,
+          new T.SphereGeometry(0.069, 16, 12),
+          x,
+          y,
+          -5.39,
+        );
+      }
+      for (let j = 0; j < 3; j++)
+        box(gold, 5.54, 1.58 + j * 0.052, -5.38, 4.15, 0.014, 0.03);
+    }
+  }
+  if (id === "saffron") {
+    if (level === 1) {
+      for (const x of [-6, 6]) {
+        for (const z of [-2.82, 1.45, 5.1]) lantern(x, z, 2.74, 0.26, 4.38);
+        // Screen with repeating stepped openings along the dining bays.
+        for (let i = 0; i <= 32; i++) {
+          const z = -5.6 + 0.35 * i;
+          box(wood, x * 1.47, 2.21, z, 0.15, 4.34, 0.055);
+          for (let j = 0; j < 6; j++) {
+            const y = 0.45 + j * 0.63 + (i % 2) * 0.23;
+            box(gold, x * 1.47, y, z, 0.17, 0.048, 0.37);
+            box(accent, x * 1.47, y + 0.106, z, 0.18, 0.165, 0.17);
+          }
+        }
+      }
+    } else if (outdoor) {
+      // A back bar between the planters, with a low brass gallery rail.
+      kit.block(0, -4.78, 3.85, 0.39);
+      const amber = mat(0x9e4a16, null, 0.16),
+        green = mat(0x244737, null, 0.13);
+      for (const k of [-1, 1])
+        box(wood, k * 1.91, 1.65, -4.78, 0.086, 3.3, 0.085);
+      for (let i = 0; i < 3; i++) {
+        const y = 1.31 + i * 0.49;
+        box(wood, 0, y, -4.78, 3.85, 0.071, 0.39);
+        box(glow, 0, y - 0.039, -4.7, 3.68, 0.012, 0.04);
+        box(gold, 0, y + 0.102, -4.59, 3.82, 0.015, 0.015);
+        for (let j = -9; j <= 9; j++) {
+          if ((j + i) % 6 === 0) continue;
+          const x = j * 0.192,
+            h = 0.193 + 0.033 * Math.cos(j * 5 + i),
+            m = (j + i) % 3 === 0 ? green : amber;
+          round(m, x, y + 0.034 + h / 2, -4.77, 0.061, h);
+          round(m, x, y + 0.055 + h, -4.77, 0.028, 0.043, 0.061);
+          round(m, x, y + 0.12 + h, -4.77, 0.026, 0.095);
+          round(gold, x, y + 0.174 + h, -4.77, 0.029, 0.024);
+          round(linen, x, y + 0.127, -4.77, 0.062, 0.074);
+        }
+      }
+      for (let j = -4; j <= 4; j++)
+        lantern(j * 1.49, -1.8, 2.44 + 0.19 * Math.sin(j * 2), 0.19, 3.36);
+    } else {
+      for (let i = -2; i <= 2; i++)
+        lantern(-5.54 + i * 0.5, -5.35, 2.14 + 0.12 * Math.abs(i), 0.18, 3.29);
+    }
+  }
+  if (id === "canopy") {
+    if (!outdoor && level > 1) {
+      // Carved triptych on the wall shared by the salon and bedroom.
+      for (let i = -1; i <= 1; i++) {
+        const z = 1.64 + i * 0.965;
+        box(wood, -3.093, 1.63, z, 0.048, 1.37, 0.875);
+        box(linen, -3.063, 1.63, z, 0.022, 1.27, 0.78);
+        for (let j = -9; j <= 9; j++) {
+          const phase = (j + i * 21) * 0.153;
+          const h = 0.34 + 0.19 * Math.cos(phase * 1.78);
+          box(
+            j % 5 === 0 ? gold : accent,
+            -3.034,
+            1.62 + 0.24 * Math.sin(phase),
+            z + j * 0.037,
+            0.033,
+            h,
+            0.027,
+          );
+        }
+      }
+      for (let j = -12; j <= 12; j++)
+        box(wood, j * 0.224, 3.245, 1.75, 0.093, 0.105, 6.76, 0, 0, true);
+      for (const k of [-1, 1]) {
+        box(wood, k * 2.98, 3.08, -1.7, 0.19, 0.44, 0.21, 0, 0, true);
+        for (let j = 0; j < 3; j++) {
+          const x = k * (2.17 + j * 0.39),
+            y = 2.29 + 0.26 * Math.sin(j * 2);
+          round(gold, x, (3.3 + y) * 0.5, -1.66, 0.009, 3.3 - y);
+          round(stone, x, y, -1.66, 0.153, 0.22, 0.117);
+          shrubs.shrub(x, y + 0.09, -1.66, 0.39, 0.33, 45);
+        }
+      }
+    } else if (outdoor) {
+      for (let i = -5; i <= 5; i++) {
+        box(wood, i * 1.22, 3.15, -3.38, 0.05, 0.3, 0.08, 0, 0, true);
+        shrubs.shrub(i * 1.22, 3.31, -3.36, 0.47, 0.8, 56);
+      }
+    }
+  }
+  if (id === "meridian" && level !== 1) {
+    const x = level === 36 ? 5 : 0,
+      z = level === 36 ? -1.2 : -0.7;
+    const span = level === 36 ? 4.52 : 6.74;
+    for (let i = -10; i <= 10; i++)
+      box(
+        i % 4 ? wood : gold,
+        x + i * 0.185,
+        3.18,
+        z,
+        0.077,
+        0.21,
+        span,
+        0,
+        0,
+        true,
+      );
+    for (const k of [-1, 1]) {
+      box(glow, x + 2.02 * k, 3.24, z, 0.046, 0.028, span, 0, 0, true);
+      for (let j = 0; j < 3; j++) {
+        const a = x + k * 0.266,
+          b = z + (j - 1) * 1.44;
+        round(gold, a, 0.85, b, 0.043, 0.016);
+        round(dark, a, 0.982, b, 0.009, 0.26);
+        round(gold, a, 1.117, b, 0.017, 0.04);
+      }
+    }
+  }
+  if (id === "haven") {
+    if (bridge) {
+      for (let i = -2; i <= 2; i++) lantern(i * 1.49, 0, 2.59, 0.201, 3.27);
+      for (const k of [-1, 1]) {
+        box(wood, 0, 0.96, k * 1.69, 8, 0.06, 0.09);
+        box(glow, 0, 0.92, k * 1.69, 8, 0.012, 0.045);
+      }
+    }
+    if (level !== 1) {
+      const x = bridge ? -8 : -2.32;
+      for (let j = -1; j <= 1; j++)
+        lantern(
+          x + j * 0.61,
+          bridge ? -4.76 : -5.29,
+          2.24 + 0.21 * Math.abs(j),
+          0.225,
+          3.29,
+        );
+      if (level === 19) {
+        for (let j = -6; j <= 6; j++)
+          box(wood, -8 + j * 0.215, 0.026, -3.4, 0.19, 0.05, 1.63);
+      }
+    }
+  }
   if (!outdoor) {
     if (id !== "meridian") {
       for (const k of [-1, 1]) {
