@@ -5,6 +5,7 @@ import { bedding, welt } from "../textiles.js";
 import { sharedFloor } from "../shared-floor.js";
 import { fitOut } from "../suites.js";
 import { buildings } from "../buildings.js";
+import { Texture, ShaderLib } from "three";
 
 test("Close-up foliage and textile geometry has finite positions and normals", () => {
   const plants = planting(47);
@@ -46,4 +47,39 @@ test("Both pool surfaces share their ripple clock with a single reflected view",
   }
   assert.equal(roof.canWalk(0, 4.4), false);
   assert.equal(hotel.clear(0, -2.48), false);
+});
+
+test("Floor finish and planar reflection share the tile, normal and roughness samples", () => {
+  for (const [id, kind] of [
+    ["canopy", "oak"],
+    ["pearl", "stone"],
+  ]) {
+    const maps = {
+      map: new Texture(),
+      normalMap: new Texture(),
+      roughnessMap: new Texture(),
+    };
+    const { shell, scene } = fitOut(
+      buildings.find((b) => b.id === id),
+      2,
+      { [kind]: maps },
+    );
+    const plane = shell.children.find(
+      (o) => o.isReflector && o.material.defines.INLAID,
+    );
+    assert.equal(plane.material.uniforms.grainMap.value, maps.normalMap);
+    assert.equal(plane.material.uniforms.finishMap.value, maps.roughnessMap);
+    const floor = scene.children.find((o) =>
+      ["oak-board", "stone-slab"].includes(o.material?.customProgramCacheKey()),
+    );
+    const shader = { ...ShaderLib.standard };
+    floor.material.onBeforeCompile(shader);
+    for (const name of Object.keys(maps)) {
+      assert.match(
+        shader.fragmentShader,
+        new RegExp(`textureGrad\\(${name},\\w+\\+offsetUV`),
+      );
+    }
+    plane.dispose();
+  }
 });
