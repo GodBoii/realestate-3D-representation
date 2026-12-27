@@ -189,8 +189,10 @@ export function workshop(id, textures) {
         );
       }
       for (const k of [-1, 1]) {
-        box(gold, x + k * 0.29, 0.59, z, 0.027, 0.245, 0.027);
-        box(dark, x + k * 0.29, 0.715, z, 0.068, 0.045, 0.39, 0.018);
+        const armX = x + k * 0.29 * Math.cos(angle),
+          armZ = z - k * 0.29 * Math.sin(angle);
+        box(gold, armX, 0.59, armZ, 0.027, 0.245, 0.027);
+        box(dark, armX, 0.715, armZ, 0.068, 0.045, 0.39, 0.018, angle);
       }
       for (let j = 0; j < 5; j++)
         box(
