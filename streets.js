@@ -63,7 +63,11 @@ export const streets = [
     id: "satellite",
     type: "raster",
     source: "imagery",
-    paint: { "raster-saturation": 0.06, "raster-contrast": 0.12 },
+    paint: {
+      "raster-saturation": -0.12,
+      "raster-contrast": 0.15,
+      "raster-brightness-max": 0.91,
+    },
   },
   {
     id: "rail",
@@ -110,7 +114,10 @@ export const streets = [
     "source-layer": "shadow",
     minzoom: 14,
     filter: ["<=", h, 400],
-    paint: { "fill-color": "#0a1521", "fill-opacity": 0.34 },
+    paint: {
+      "fill-color": "#0a1521",
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.18, 17, 0.35],
+    },
   },
   extrusion("piers", "pier", "#ada79c"),
   extrusion("decks", "deck", "#57595a"),
@@ -123,6 +130,8 @@ export const streets = [
       "fill-extrusion-color": "#c8b99e",
       "fill-extrusion-ambient-occlusion-wall-intensity": 0.65,
       "fill-extrusion-ambient-occlusion-wall-radius": 8,
+      "fill-extrusion-ambient-occlusion-ground-radius": 5,
+      "fill-extrusion-ambient-occlusion-ground-intensity": 0.48,
     },
   },
   extrusion(
@@ -198,6 +207,12 @@ export function finishWalls(map) {
         const left = x + Math.floor((16 - w) / 2);
         const height = curtain ? 15 : 10;
         rect(reflection, left, y + 1, w, height);
+        const recess = ctx.createLinearGradient(left, y, left + w, y);
+        recess.addColorStop(0, "#09172a96");
+        recess.addColorStop(0.22, "#14233925");
+        recess.addColorStop(0.8, "#f6f1dd10");
+        recess.addColorStop(1, "#ffd79e57");
+        rect(recess, left, y + 1, w, height);
         rect("#14212c66", left, y + height - 2, w, 3);
         if (variation < (curtain ? 2 : 6))
           rect(
