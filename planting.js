@@ -1,4 +1,5 @@
 import * as T from "three";
+import { leafMaterial } from "./street-planting.js";
 
 // Close-up plants share one indexed mesh per floor. Each leaf folds along
 // its midrib, so the glossy highlight travels across the blade as you move.
@@ -156,14 +157,9 @@ export function planting(seed) {
     g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     g.setIndex(indices);
     g.computeVertexNormals();
-    const result = new T.Mesh(
-      g,
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.52,
-        side: T.DoubleSide,
-      }),
-    );
+    const material = leafMaterial();
+    material.roughness = 0.52;
+    const result = new T.Mesh(g, material);
     result.castShadow = result.receiveShadow = true;
     return result;
   }
