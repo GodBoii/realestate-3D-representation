@@ -88,18 +88,18 @@ Run `python tools/cinema.py --preview` from the repository root with bpy 5.2.4. 
 
 | Effect | Where to inspect it | Implementation and limits |
 | --- | --- | --- |
-| Procedural noise | Open water and tree crowns | The ocean shader attenuates short waves with pixel footprint. Cycles uses noise for water bump and canopy colour and relief. |
-| Normal maps | City walls in morning light | The facade shader projects OpenGL normals along the wall and switches basis at the roof. Cycles stone and concrete use metre-scaled UVs. |
-| Roughness maps | Sunlit concrete and slab edges | The green channel controls highlight width and strength in the city. The Blender materials feed roughness directly to Principled BSDF. |
-| Ambient occlusion | Balcony recesses and map building bases | The orbit view compares opposite depth samples over four axes. This misses off-screen geometry. MapLibre adds ground and wall shading. The apartment retains its second UV bake. |
-| HDRI sky | Rotate toward the sea and change the clock | The sky and sea use aligned linear radiance maps. The shared specular environment updates at the presets and after the slider settles. Solar peaks roll off to leave room for direct lighting. |
-| Soft shadows | Street view at each property | A 2048-pixel PCF shadow map follows the selected site. The filter widens at sunset. The 3D map uses tiled shadow polygons. |
-| Planar reflection | Pearl pool, washroom mirrors and stone floors | Separate reflected cameras capture local geometry. Screen boundaries fade and floor reflections spread with distance. The sea samples sky radiance. |
-| Subsurface scattering | Podium planting | Cycles evaluates subsurface scattering on the original green and leaf materials. WebGL approximates thin leaf transmission with shadowed backlighting on the street crowns. |
-| Particles | Entrance planting at standing height | Seeded additive points drift in world space and fade with distance and night lighting. They share the wave clock and stay still in reduced motion. |
-| Volumetric lighting | Orbit toward the setting sun | Twelve shadow comparisons estimate illuminated air along each view ray, up to 340 metres. Cycles traces a bounded scattering volume. |
-| Motion blur | Street approach and film | Previous camera projection determines depth-aware sampling up to 12 pixels. This models camera motion only. Cuts reset the shutter, and reduced motion disables live blur. Cycles uses a half-frame shutter. |
-| Colour grade | Exterior orbit and Watch tour | Split toning cools shadows and warms direct light before highlight compression. The encoder preserves this grade. Cycles uses AgX with medium-high contrast. |
+| Procedural noise | Open water, stone and the 3D map | Ocean ripples fade below a pixel. Cycles varies polish across tile boundaries with object-space noise. Map walls use a deterministic mineral pattern and a continuous band of reflected buildings. |
+| Normal maps | Canopy planks and Pearl stone | The live floor offsets diffuse, OpenGL normal and roughness samples together. Continuous UV gradients prevent seams from blurring. In Cycles the Courses UV layer adds a recessed joint over the scanned normal. |
+| Roughness maps | Floor highlights | The green channel modulates live planar reflection spread. Cycles combines the scan with broad variations in wear and drives a smoother clear coat from the same signal. |
+| Ambient occlusion | Balcony recesses and building bases | Four pairs of depth samples estimate exterior contact shading. Off-screen geometry is unavailable. MapLibre shades walls and ground. Cycles mixes short-range occlusion with indirect light. |
+| HDRI sky | Rotate toward the sea and change the clock | The visible sun and ocean highlights follow the key light. Night reflections use a cool luminance remap of the dusk panorama. Environment filtering runs at presets and after slider movement settles. |
+| Soft shadows | Street view and city map | PCF filter width follows the selected site's shadow camera and time of day. The map softens polygon edges with a zoom-dependent fringe. Cycles varies solar angle and lamp radius. |
+| Planar reflection | Pearl pool, washroom mirrors and floors | Local reflection cameras exclude each other. Pool reflections and surface normals share seven waves. Floor reflections fade at joints. Cycles traces glossy rays directly. |
+| Subsurface scattering | Planting, linen and upholstery | Cycles uses short scattering distances for property textiles and leaves, with a translucent lobe for open leaf meshes. WebGL approximates transmission with shadowed backlighting. |
+| Particles | Entrances at standing height | Seeded motes rise together in gusts and fade near the eye and beyond planting beds. Reduced motion freezes their clock. |
+| Volumetric lighting | Orbit toward the setting sun | Twelve steps integrate shadowed light and extinction over the first 340 metres. The marine layer thins with altitude in WebGL and Cycles. |
+| Motion blur | Street approach and film | A depth-aware camera shutter spans up to 16 pixels, capped at half a frame and 1/48 second. Film cuts reset it. Reduced motion disables live blur. The Cycles flyby uses a half-frame shutter. Property stills keep it off. |
+| Colour grade | Exterior orbit and Watch tour | Cool shadows and warm highlights feed a peak-channel roll-off to preserve saturated lamps. Cycles uses AgX with medium-high contrast and separate exterior and room exposures. |
 
 The exterior pass runs on the main orbit and street camera. Walkthroughs, balcony views, cutaways and cube probes retain their separate compositing paths. The time control changes the lighting.
 
