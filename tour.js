@@ -29,9 +29,6 @@ export function interior(renderer, home, sky, exterior, textures) {
   let residence = 24,
     entry = 1;
   const canvas = renderer.domElement;
-  const loader = new T.TextureLoader();
-  const lounge = loader.load("/view0.webp", draw);
-  lounge.colorSpace = T.SRGBColorSpace;
   furnishings(home, textures);
   const suite = home.clone();
   suite.position.set(0, 0, 0);
@@ -154,60 +151,13 @@ export function interior(renderer, home, sky, exterior, textures) {
   scene.environment = sky;
   scene.environmentIntensity = 0.75;
   scene.backgroundRotation.y = -1.32;
-  const sphere = new T.Mesh(
-    new T.SphereGeometry(40, 128, 80).scale(-1, 1, 1),
-    new T.MeshBasicMaterial({ map: lounge }),
-  );
-  sphere.rotation.y = -Math.PI / 2;
-  scene.add(sphere);
   let active = false,
-    pano = false,
     balcony = false,
     yaw = 0,
     pitch = 0,
     drag,
     frame,
     way = 0;
-  const aim = (u, v) =>
-    new T.Vector3(
-      Math.sin((u - 0.5) * 2 * Math.PI) * Math.sin(v * Math.PI),
-      Math.cos(v * Math.PI),
-      -Math.cos((u - 0.5) * 2 * Math.PI) * Math.sin(v * Math.PI),
-    ).multiplyScalar(39);
-  const screen = new T.BufferGeometry(),
-    uv = [],
-    verts = [],
-    indices = [];
-  for (let j = 0; j <= 10; j++)
-    for (let i = 0; i <= 12; i++) {
-      const x = i / 12,
-        y = j / 10;
-      verts.push(
-        ...aim(
-          (1447 + 172 * x) / 1774,
-          ((364 - 31 * x) * (1 - y) + (471 + 18 * x) * y) / 887,
-        ).toArray(),
-      );
-      uv.push(x, 1 - y);
-      const k = j * 13 + i;
-      if (i < 12 && j < 10)
-        indices.push(k, k + 1, k + 13, k + 13, k + 1, k + 14);
-    }
-  screen.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
-  screen.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  screen.setIndex(indices);
-  const tv = new T.Mesh(
-    screen,
-    new T.MeshBasicMaterial({ side: T.DoubleSide }),
-  );
-  const channels = ["t1", "r03", "r13", "t2"].map((id) => {
-    const texture = loader.load("/" + id + ".webp", draw);
-    texture.colorSpace = T.SRGBColorSpace;
-    return texture;
-  });
-  let channel = 0;
-  scene.add(tv);
-  tv.visible = false;
   function draw() {
     if (!active) return;
     cam.aspect = canvas.clientWidth / canvas.clientHeight;
@@ -223,8 +173,7 @@ export function interior(renderer, home, sky, exterior, textures) {
         if (compass.textContent !== label) compass.textContent = label;
       }
     }
-    if (pano || balcony)
-      return renderer.render(balcony ? exterior : scene, cam);
+    if (balcony) return renderer.render(exterior, cam);
     if (suite.visible) {
       // The partitions occlude both vanities from the rest of the residence.
       mirrors.visible = cam.position.x < -4 && cam.position.z < -1.7;
@@ -361,7 +310,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     }
     draw();
   }
-  function start(index, isPano, floor, level = residence) {
+  function start(index, floor, level = residence) {
     const destination = typeof index === "string" ? index : null;
     const animate =
       active &&
@@ -369,8 +318,7 @@ export function interior(renderer, home, sky, exterior, textures) {
       !destination &&
       way !== index &&
       !reduce.matches;
-    const arriving =
-      !active && !destination && !isPano && !floor && !reduce.matches;
+    const arriving = !active && !destination && !floor && !reduce.matches;
     cancelAnimationFrame(waterFrame);
     if (shared) shared.group.visible = false;
     if (destination && !spaces.has(destination)) {
@@ -390,20 +338,16 @@ export function interior(renderer, home, sky, exterior, textures) {
     halt();
     active = true;
     renderer.shadowMap.needsUpdate = true;
-    pano = isPano;
     balcony = !!floor;
-    suite.visible = !pano && !balcony && !shared;
-    sphere.visible = pano;
+    suite.visible = !balcony && !shared;
     cam.near = balcony ? 0.14 : 0.03;
     cam.far = balcony ? 7200 : 180;
     scene.backgroundRotation.y = balcony ? -0.18 : -1.32;
     scene.background = null;
-    cam.fov = pano ? 73 : balcony ? 61 : canvas.clientWidth < 600 ? 78 : 66;
-    tv.visible = false;
-    channel = 0;
+    cam.fov = balcony ? 61 : canvas.clientWidth < 600 ? 78 : 66;
     if (balcony) {
       viewFloor(floor, "coast");
-    } else if (!pano) {
+    } else {
       look(index, animate);
       if (arriving) {
         const begin = performance.now();
@@ -414,11 +358,6 @@ export function interior(renderer, home, sky, exterior, textures) {
         }
         frame = requestAnimationFrame(open);
       }
-    } else {
-      pitch = -0.04;
-      yaw = 0;
-      cam.position.set(0, 0, 0);
-      draw();
     }
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -450,33 +389,9 @@ export function interior(renderer, home, sky, exterior, textures) {
       document.querySelector("#outlook").value = "coast";
       return viewFloor(way, "coast");
     }
-    if (action === "reset") return start(way, pano, balcony ? way : null);
+    if (action === "reset") return start(way);
     if (action === "zoom" || action === "out")
       return zoom(action === "zoom" ? -8 : 8);
-    if (action === "tv" || action === "channel") {
-      if (action === "tv") tv.visible = !tv.visible;
-      else {
-        channel = (channel + 1) % channels.length;
-        tv.visible = true;
-      }
-      tv.material.map = channels[channel];
-      tv.material.needsUpdate = true;
-      cancelAnimationFrame(frame);
-      const old = yaw,
-        from = pitch,
-        begin = performance.now();
-      const delta = Math.atan2(Math.sin(-2.29 - yaw), Math.cos(-2.29 - yaw));
-      const turn = (now) => {
-        const t = matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? 1
-          : Math.min(1, (now - begin) / 700);
-        yaw = old + delta * t * t * (3 - 2 * t);
-        pitch = from * (1 - t) + 0.095 * t;
-        draw();
-        if (t < 1) frame = requestAnimationFrame(turn);
-      };
-      turn(begin);
-    }
   }
   // Integrate small impulses so rapid taps can reverse a step without a jump.
   let travel = 0,
@@ -504,7 +419,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     else halt();
   }
   function stride(distance, rotation = 0) {
-    if (!balcony && !pano) cancelAnimationFrame(frame);
+    if (!balcony) cancelAnimationFrame(frame);
     entry = 1;
     travel = clamp(travel + distance, -0.52, 0.52);
     turning = clamp(turning + rotation, -0.29, 0.29);
@@ -527,7 +442,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     if (key === "a" || key === "d")
       return stride(0, key === "a" ? 0.073 : -0.073);
     if (key !== "w" && key !== "s") return;
-    if (pano || balcony) return zoom(key === "w" ? -3 : 3);
+    if (balcony) return zoom(key === "w" ? -3 : 3);
     stride((key === "w" ? 1 : -1) * (e.repeat ? 0.059 : 0.18));
   };
   function move(dx, dz) {
