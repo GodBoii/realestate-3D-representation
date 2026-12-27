@@ -134,9 +134,17 @@ export function fitOut(b, level, textures, sky) {
       glass(k * X, 0, 12, Math.PI / 2, outdoor ? 1.08 : 3.3);
   }
   let water;
-  if (!pool && !bridge)
-    reflection(shell, "floor", width - 0.04, 11.96, 0, 0.003, 0);
-  if (bridge) reflection(shell, "floor", 23.93, 3.53, 0, 0.003, 0);
+  if (!pool)
+    reflection(
+      shell,
+      "floor",
+      bridge ? 23.93 : width - 0.04,
+      bridge ? 3.53 : 11.96,
+      0,
+      0.003,
+      0,
+      { surface, planks },
+    );
   if (pool) {
     water = poolWater(sky, -0.05);
     water.uniforms.time = reflection(
@@ -147,7 +155,7 @@ export function fitOut(b, level, textures, sky) {
       0,
       0.221,
       -2.48,
-      true,
+      { oval: true },
     );
     for (const [r, h, m] of [
       [1, 0.2, stone],
