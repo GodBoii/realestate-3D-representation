@@ -1,8 +1,9 @@
+import { buildingDetails } from "./city-detail.js";
+import { overviewLayout, splitPlots } from "./overview.js";
 import { coastalLight } from "./coastal-light.js";
 import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
 import { landmarks, offSite } from "./landmarks.js";
-import { buildingDetails } from "./city-detail.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -56,9 +57,10 @@ export async function build(root, onSelect, enter) {
   const fill = new T.DirectionalLight(0xbfe0ff, 1.2);
   fill.position.set(60, 35, -30);
   site.buildings = site.buildings.filter(offSite);
-  const blocks = surroundings(site.buildings);
+  const { permanent, displaced } = splitPlots(site.buildings);
+  const blocks = surroundings(permanent);
   const base = new T.Group();
-  base.add(buildingDetails(site.buildings, { mapDriveway: false }));
+  base.add(buildingDetails(permanent, { mapDriveway: false }));
   const environment = radiance(render, dusk, daylight);
   const { sky } = environment;
   scene.environment = sky;
@@ -152,6 +154,8 @@ export async function build(root, onSelect, enter) {
   const hits = [],
     glow = new Set();
   landmarks(base, glow, textures);
+  const arrange = overviewLayout(base, blocks, displaced);
+  let overview = false;
   forecourts(base, site, textures, glow);
   floors.forEach((f, i) => {
     f.userData.y = f.position.y;
@@ -194,10 +198,16 @@ export async function build(root, onSelect, enter) {
   const exteriorFrame = coastalLight(render, scene, camera, sun, dome);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () =>
-    property
-      ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
-      : new T.Vector3(0, plan ? 0 : 52, 0);
+    overview
+      ? new T.Vector3(50, 60, -28)
+      : property
+        ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
+        : new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
+    if (overview)
+      return new T.Vector3(-0.45, 0.17, 1)
+        .setLength(Math.max(365, (small() ? 326 : 505) / camera.aspect))
+        .add(focus());
     if (property) {
       const distance =
         Math.max(95, property.levels * 10.1, 87 / camera.aspect) *
@@ -225,11 +235,12 @@ export async function build(root, onSelect, enter) {
     camera.setViewOffset(
       w,
       h,
-      small() ? 0 : -w * 0.105,
-      small() ? h * 0.11 : 0,
+      small() ? 0 : -w * (overview ? 0.15 : 0.105),
+      small() ? h * (overview ? 0.155 : 0.11) : 0,
       w,
       h,
     );
+    if (overview) controls.maxDistance = Math.max(600, 540 / camera.aspect);
     render.setPixelRatio(Math.min(devicePixelRatio, 1.65));
     render.setSize(w, h);
     dirty = true;
@@ -309,7 +320,7 @@ export async function build(root, onSelect, enter) {
       mat.emissive
         .copy(mat.color)
         .multiplyScalar(0.73 + night * 1.4 - day * 0.69);
-    fog.density = 0.0011 - 0.00018 * day;
+    fog.density = (overview ? 0.00085 : 0.0011) - 0.00018 * day;
     fog.color
       .set(0x705954)
       .lerp(new T.Color(0xaec1d1), day)
@@ -423,7 +434,7 @@ export async function build(root, onSelect, enter) {
         roads.light(fade, power);
         sea.alpha.value = 1 - fade;
       }
-      marker.visible = !property && lift < 0.01 && !plan;
+      marker.visible = !overview && !property && lift < 0.01 && !plan;
       controls.target.lerpVectors(tween.target, focus(), s);
       controls.target.y += tracking;
       camera.position.lerpVectors(tween.eye, eye(), s);
@@ -437,12 +448,12 @@ export async function build(root, onSelect, enter) {
         tween = null;
         controls.enabled = true;
         tower.visible = blocks.visible = base.visible = !plan;
-        marker.visible = !property && !plan;
+        marker.visible = !overview && !property && !plan;
         dome.opacity.value = plan ? 0 : 1;
         home.visible = plan;
         scene.fog = plan ? null : fog;
         controls.minDistance = plan ? 18 : 34;
-        controls.maxDistance = plan ? 105 : 470;
+        if (!overview) controls.maxDistance = plan ? 105 : 470;
       }
       if (!tween) render.shadowMap.needsUpdate = true;
       dirty = true;
@@ -470,6 +481,8 @@ export async function build(root, onSelect, enter) {
     }
   }
   function start(mode, n, holder, names, building) {
+    overview = mode === "home";
+    arrange(overview);
     property = building;
     cancelAnimationFrame(frame);
     tour.stop();
@@ -483,9 +496,9 @@ export async function build(root, onSelect, enter) {
     dolly = null;
     select(n, false);
     controls.minDistance = 1;
-    controls.maxDistance = 800;
+    if (!overview) controls.maxDistance = 800;
     tower.visible = base.visible = blocks.visible = true;
-    marker.visible = !property && !plan;
+    marker.visible = !overview && !property && !plan;
     home.visible = plan || wasPlan;
     dome.opacity.value = 1;
     blocks.material.uniforms.fade.value = 1;
@@ -513,7 +526,9 @@ export async function build(root, onSelect, enter) {
       setCamera();
     }
     if (!wasPlan && !plan) {
-      if (property) camera.position.copy(eye()).add(new T.Vector3(-30, 16, 8));
+      if (overview) camera.position.copy(eye()).add(new T.Vector3(-17, 9, -5));
+      else if (property)
+        camera.position.copy(eye()).add(new T.Vector3(-30, 16, 8));
       else camera.position.set(-162, 93, 217);
       controls.target.copy(focus());
     }
@@ -609,6 +624,10 @@ export async function build(root, onSelect, enter) {
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
     },
     stop() {
+      if (overview) {
+        arrange(false);
+        overview = false;
+      }
       visits.stop();
       tour.stop();
       active = false;
