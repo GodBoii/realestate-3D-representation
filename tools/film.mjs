@@ -53,7 +53,7 @@ try {
      const seconds=frameIndex/24;
      sea.phase.value=seconds;
      roads.update(seconds);
-     render.render(scene,camera);
+     exteriorFrame(seconds*1000,frameIndex%120!==0);
      return canvas.toDataURL('image/jpeg',.97).split(',')[1];
    };
    function balconyWater(now)`,
@@ -69,6 +69,7 @@ try {
     : Array.from({ length: 360 }, (_, j) => j)) {
     if (errors.length) throw Error(errors[0]);
     const jpg = await p.evaluate((n) => window.takeFrame(n), i);
+    if (errors.length) throw Error(errors[0]);
     writeFileSync(
       dir + "/" + String(i).padStart(4, "0") + ".jpg",
       Buffer.from(jpg, "base64"),
