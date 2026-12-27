@@ -435,7 +435,7 @@ export function propertyPicker(base, streetY) {
     const model = base.getObjectByName(building.id);
     return { building, model, bounds: new T.Box3().setFromObject(model) };
   });
-  return (ray, only) => {
+  return (ray, aurelia, only) => {
     let nearest;
     for (const { building, model, bounds } of targets) {
       if (only && only !== building) continue;
@@ -449,6 +449,13 @@ export function propertyPicker(base, streetY) {
         level: T.MathUtils.clamp(level, 1, building.levels),
       };
     }
-    return nearest;
+    if (!aurelia || (only && only !== buildings[0])) return nearest;
+    const hit = ray.intersectObject(aurelia)[0];
+    if (!hit || (nearest && nearest.distance < hit.distance)) return nearest;
+    const level = Math.floor((hit.point.y - streetY - podium) / 3.6) + 1;
+    return {
+      building: buildings[0],
+      level: T.MathUtils.clamp(level, 0, buildings[0].levels),
+    };
   };
 }
