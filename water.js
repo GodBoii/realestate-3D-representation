@@ -1,8 +1,9 @@
 import * as T from "three";
-export function water(base, sky, daylight) {
+export function water(base, sky, daylight, solar) {
   const env = sky.clone();
   env.mapping = T.UVMapping;
   const uniforms = {
+    solar,
     sky: { value: env },
     daylight: { value: daylight },
     phase: { value: 0 },
@@ -22,6 +23,7 @@ export function water(base, sky, daylight) {
  }`,
       fragmentShader: `
  uniform sampler2D sky,daylight;
+ uniform vec3 solar;
  uniform float phase,alpha,light;
  varying vec3 world;
  float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -43,7 +45,9 @@ export function water(base, sky, daylight) {
  vec2 uv=vec2(fract(atan(r.z,r.x)*.15915+.5),.5+asin(abs(r.y))*.31831);
  vec3 col=texture2D(sky,uv).rgb*vec3(1.,.69,.55);
  col/=(.86+col*.72);
- float glint=pow(max(0.,dot(r,normalize(vec3(-1.,.108,.11)))),420.);
+ // Widen the lobe as ripples become smaller than a pixel, preserving energy.
+ float sharpness=mix(490.,86.,smoothstep(.18,2.6,footprint));
+ float glint=pow(max(0.,dot(r,solar)),sharpness)*sharpness/490.;
  float ripple=clamp(.42+wave*.55+detail*.34+swell*.6,0.,1.);
  float grazing=pow(1.-abs(normalize(world-cameraPosition).y),4.);
  vec3 dusk=mix(vec3(.014,.047,.054),vec3(.16,.152,.147),ripple);
