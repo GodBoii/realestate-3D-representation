@@ -2,6 +2,24 @@
 
 An interactive architectural concept. Aurelia, its inventory, areas and visualisations are fictional. The location is illustrative. No property is being offered for sale.
 
+## Five property studies
+
+Open [the gallery](studies/index.html) locally in a browser or visit [the development gallery](http://localhost:5188/studies/index.html) while Vite is running. Pick a building and a room, then select a large image to inspect it. Use the arrow keys to move between images and Escape to close. The gallery and packed Blender files are separate from the production web build.
+
+Each file opens with an exterior scene. In Blender 5.2, use the Scene selector to switch to a fitted floor and Numpad 0 to look through its camera. F12 renders the active view. For an alternate composition, select a camera named Study in the Outliner and use Ctrl Numpad 0. Camera names without the Study prefix also include the walking viewpoints. The sky, materials and textures are packed. A shared city collection provides the surrounding buildings. The furniture and facade mesh batches are grouped by material. The interiors use the live tour's representative layouts and elevations, with a separate scene for each special floor.
+
+| Blender file | Furnished levels | PNGs including exterior |
+| --- | --- | --- |
+| [Pearl Hotel](studies/pearl/pearl.blend) | 1 reception, 14 ocean salon and king suite, 21 infinity pool | 5 |
+| [Saffron House](studies/saffron/saffron.blend) | 1 courtyard and arcade, 4 salon and suite, 7 sunset bar | 6 |
+| [Canopy](studies/canopy/canopy.blend) | 1 lobby, 12 living room and terrace, 18 roof garden | 5 |
+| [Meridian](studies/meridian/meridian.blend) | 1 lobby, 34 boardroom and lounge, 36 directors' club | 5 |
+| [Haven Suites](studies/haven/haven.blend) | 1 tea house, 12 tatami suite, 18 bridge and corner suite, 19 spa | 6 |
+
+To regenerate from the repository root after installing the dependencies below, run `node tools/property-models.mjs` and then `python tools/property_studies.py --preview` using bpy 5.2.4 and NumPy. Preview renders go to tools/exterior-cache/properties/proofs. The builder uses tools/Worli.blend for the city and reads geometry from the same functions as the interactive tour. It replaces screen-based shading with Cycles lights and materials. The city and site are illustrative.
+
+Remove `--preview` to write the five Blender files and 27 full-size PNGs under studies. Use `--property haven --only bridge spa` to render selected images. A full-size run also rebuilds the selected property's blend file, even when limiting the image list. Save manual edits under a different name first.
+
 ## Run locally
 
 Use Node.js 24 with npm. From the project root run `npm ci`, then `npm run dev -- --port 5188`. Open http://localhost:5188 in a WebGL 2 browser. The city map uses online Esri World Imagery for satellite views and OpenFreeMap for street geometry and labels. The tower, interiors, panoramas, local geometry, fonts and photos are bundled.
