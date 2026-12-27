@@ -24,27 +24,47 @@ function cushion(w, h, d, seed) {
   g.computeVertexNormals();
   return g;
 }
-function throwBlanket(w, length, drop) {
-  const g = new T.PlaneGeometry(1, 1, 108, 38),
-    { position: p, uv } = g.attributes;
+// Both fabrics follow the same mattress and fold field. The duvet turns
+// around the foot as well as the sides. Roll each hem back into the fabric.
+function throwBlanket(runner) {
+  const segments = runner ? 44 : 90;
+  const g = new T.PlaneGeometry(1, 1, 128, segments);
+  const { position: p, uv } = g.attributes;
+  const radius = runner ? 0.143 : 0.119,
+    quarter = (Math.PI * radius) / 2;
+  function drape(distance) {
+    const arc = Math.min(distance / radius, Math.PI / 2);
+    return [
+      radius * Math.sin(arc),
+      radius * (1 - Math.cos(arc)) + Math.max(0, distance - quarter),
+    ];
+  }
   for (let i = 0; i < p.count; i++) {
     const u = uv.getX(i),
-      v = uv.getY(i),
-      s = (u - 0.5) * (w + 2 * drop);
-    const edge = Math.max(0, Math.abs(s) - w * 0.5);
-    const angle = Math.min(Math.PI / 2, edge / 0.09);
-    const ripples =
-      0.016 * Math.sin(v * 22 + s * 4) +
-      0.011 * Math.sin(v * 35 + s * 9) +
-      0.008 * Math.sin(18 * s + 7 * v);
+      v = uv.getY(i);
+    const s = (u - 0.5) * (runner ? 3.18 : 2.98);
+    const row = Math.round((1 - v) * segments);
+    const t = Math.max(0, Math.min(1, (row - 1) / (segments - 2)));
+    const z = runner ? 0.408 + 0.61 * t : -0.417 + 1.89 * t;
+    const [dx, side] = drape(Math.max(0, Math.abs(s) - 0.983));
+    const [dz, foot] = drape(Math.max(0, z - 1.043));
+    const hem = row === 0 || row === segments;
+    const lift =
+      0.013 +
+      0.007 * Math.cos(s * 13 + z * 11) +
+      0.005 * Math.sin(s * 21 - z * 4);
+    const ripple = 0.012 * Math.sin(z * 25 + s * 4) + 0.007 * Math.cos(z * 34);
+    const edge = Math.min(1, side * 8);
+    const corner = Math.min(1, foot * 9) * edge;
+    const drop = Math.hypot(side, foot);
     p.setXYZ(
       i,
       Math.sign(s) *
-        (Math.min(Math.abs(s), w * 0.5) + (0.09 + ripples) * Math.sin(angle)),
-      (0.09 + ripples) * Math.cos(angle) - 0.09 - Math.max(0, edge - 0.141),
-      (0.5 - v) * length + 0.024 * Math.sin(7 * s + v * 3),
+        (Math.min(Math.abs(s), 0.983) + dx + edge * ripple + corner * 0.039),
+      0.568 + lift + (runner ? 0.018 : 0) - drop - (hem ? 0.017 : 0),
+      Math.min(z, 1.043) + dz + 0.009 * Math.sin(s * 11 + z) + corner * 0.047,
     );
-    uv.setXY(i, s * 1.7, v * length * 1.7);
+    uv.setXY(i, s * 1.7, z * 1.7);
   }
   g.computeVertexNormals();
   return g;
@@ -212,9 +232,9 @@ export function upholstery({
       box(accent, x + i * 0.267, 0.8, z - 1.069, 0.262, 1.05, 0.126, 0.04);
     box(linen, x, low + 0.21, z, 2.15, 0.42, 2.19, 0.11);
     box(linen, x, low + 0.448, z + 0.36, 2.19, 0.24, 1.59, 0.112);
-    part(duvet, throwBlanket(2.09, 1.56, 0.431), x, low + 0.607, z + 0.365);
+    part(duvet, throwBlanket(false), x, low, z);
     box(linen, x, low + 0.61, z - 0.26, 2.225, 0.123, 0.29, 0.055);
-    part(cover, throwBlanket(2.16, 0.63, 0.543), x, low + 0.681, z + 0.725);
+    part(cover, throwBlanket(true), x, low, z);
     for (const k of [-1, 1]) {
       pillow(
         rug,
