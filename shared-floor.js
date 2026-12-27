@@ -1,6 +1,6 @@
 import { windowLight } from "./window-light.js";
 import { linen as woven } from "./textiles.js";
-import { reflection } from "./reflections.js";
+import { reflection, poolWaves } from "./reflections.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -32,17 +32,12 @@ export function poolWater(sky, edgeZ = 1.15) {
       varying vec3 point;
       uniform sampler2D sky;
       uniform float time, day, night, edgeZ;
+      ${poolWaves}
       void main(){
         vec2 p=point.xz;
-        vec2 slope=vec2(0.);
-        float waves=0.;
-        for(int i=0;i<7;i++){
-          float k=float(i);
-          vec2 dir=vec2(cos(k*2.4),sin(k*2.4));
-          float a=dot(p,dir)*(5.+k*k)+time*(.9+k*.31)+sin(p.x*2.+k+time);
-          slope+=dir*cos(a)*.012;
-          waves+=sin(a);
-        }
+        vec3 wave=ripple(p,time);
+        vec2 slope=wave.xy;
+        float waves=wave.z;
         vec3 eye=normalize(cameraPosition-point);
         vec3 n=normalize(vec3(slope.x,1.,slope.y));
         vec3 r=reflect(-eye,n);
