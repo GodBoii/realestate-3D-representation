@@ -63,10 +63,33 @@ This build is intended for local demonstration. Use test data. Static hosting al
 
 The WebGL renderer captures the water, sky, terrain and surrounding buildings in a cube map when lighting changes. Glass samples this capture with height and viewing-angle corrections. The capture does not track individual passing vehicles. Directional shadows cover the tower and its immediate surroundings. Distant windows use a Cycles atlas of four facade types. Roof equipment and tree placements are illustrative.
 
+### Rendering study
+
+[Open the Cycles still](tools/Worli.png) or [download the editable scene](tools/Worli.blend). Keep the tools and public directories together. The Blender scene references eight images under public using relative paths. The original tools/Aurelia.blend remains the source for the GLB and apartment bake.
+
+Run `python tools/cinema.py --preview` from the repository root with bpy 5.2.4. This produces a six-sample draft in tools/exterior-cache/study.png. Run without the flag to rebuild tools/Worli.blend and the 1920 by 2160 PNG at frame 60. The saved camera moves over 120 frames. Cycles uses OptiX when available. The study uses the original tower with added screens, fins and planting, simplified outer building rings, roads and curb lines. The other five featured properties and live traffic belong to the web scene. Watch tour uses the WebGL film.
+
+| Effect | Where to inspect it | Implementation and limits |
+| --- | --- | --- |
+| Procedural noise | Open water and tree crowns | The ocean shader attenuates short waves with pixel footprint. Cycles uses noise for water bump and canopy colour and relief. |
+| Normal maps | City walls in morning light | The facade shader projects OpenGL normals along the wall and switches basis at the roof. Cycles stone and concrete use metre-scaled UVs. |
+| Roughness maps | Sunlit concrete and slab edges | The green channel controls highlight width and strength in the city. The Blender materials feed roughness directly to Principled BSDF. |
+| Ambient occlusion | Balcony recesses and map building bases | The orbit view compares opposite depth samples over four axes. This misses off-screen geometry. MapLibre adds ground and wall shading. The apartment retains its second UV bake. |
+| HDRI sky | Rotate toward the sea and change the clock | The sky and sea use aligned linear radiance maps. The shared specular environment updates at the presets and after the slider settles. Solar peaks roll off to leave room for direct lighting. |
+| Soft shadows | Street view at each property | A 2048-pixel PCF shadow map follows the selected site. The filter widens at sunset. The 3D map uses tiled shadow polygons. |
+| Planar reflection | Pearl pool, washroom mirrors and stone floors | Separate reflected cameras capture local geometry. Screen boundaries fade and floor reflections spread with distance. The sea samples sky radiance. |
+| Subsurface scattering | Podium planting | Cycles evaluates subsurface scattering on the original green and leaf materials. WebGL approximates thin leaf transmission with shadowed backlighting on the street crowns. |
+| Particles | Entrance planting at standing height | Seeded additive points drift in world space and fade with distance and night lighting. They share the wave clock and stay still in reduced motion. |
+| Volumetric lighting | Orbit toward the setting sun | Twelve shadow comparisons estimate illuminated air along each view ray, up to 340 metres. Cycles traces a bounded scattering volume. |
+| Motion blur | Street approach and film | Previous camera projection determines depth-aware sampling up to 12 pixels. This models camera motion only. Cuts reset the shutter, and reduced motion disables live blur. Cycles uses a half-frame shutter. |
+| Colour grade | Exterior orbit and Watch tour | Split toning cools shadows and warms direct light before highlight compression. The encoder preserves this grade. Cycles uses AgX with medium-high contrast. |
+
+The exterior pass runs on the main orbit and street camera. Walkthroughs, balcony views, cutaways and cube probes retain their separate compositing paths. The time control changes the lighting without regenerating gallery images or panoramas.
+
 ### Rebuild the exterior
 
 1. Run `python tools/exterior_assets.py` with requests installed. The CC0 source models and HDR panoramas are cached in tools/exterior-cache. They come from Poly Haven's [Island Tree 02](https://polyhaven.com/a/island_tree_02), [Shrub 02](https://polyhaven.com/a/shrub_02), [Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky) and [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky).
-2. Run `python tools/canopy.py` and `python tools/bays.py` using bpy. These render the canopy projections and window atlas in Cycles. The first script also exports the entrance shrubs and sky images. Run `python tools/groves.py` with Shapely 2 to regenerate the illustrative planting locations from public/worli.json.
+2. Run `python tools/skies.py` with bpy and NumPy to rebuild public/day.hdr and public/sunset.hdr from the cached panoramas. Run `python tools/canopy.py` and `python tools/bays.py` using bpy. These render the canopy projections and window atlas in Cycles. The first script also exports the entrance shrubs and sky images. Run `python tools/groves.py` with Shapely 2 to regenerate the illustrative planting locations from public/worli.json.
 3. Start Vite on port 5188. Run `node tools/film.mjs --preview` to inspect the shot endpoints or `node tools/film.mjs` for the complete 360-frame WebGL sequence. The film uses the same exterior model and baked assets as the interactive viewer. Install imageio-ffmpeg and run `python tools/encode_film.py` for the web version or add `--master` to save a higher bitrate copy in the project root.
 
 ### Apartment
