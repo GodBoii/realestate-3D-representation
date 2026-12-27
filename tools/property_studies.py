@@ -17,7 +17,7 @@ OUTPUT = ROOT / "studies"
 EXTERIORS = {
     "pearl": ((-117, 67, -44), (0, 42, 0), 38),
     "saffron": ((-22, 23, 63), (0, 14, 1), 34),
-    "canopy": ((-88, 65, 56), (0, 36, -2), 37),
+    "canopy": ((-101, 65, 26), (0, 36, -2), 37),
     "meridian": ((-99, 94, 164), (0, 75, 0), 36),
     "haven": ((37, 85, 134), (0, 51, 0), 39),
 }
@@ -127,7 +127,7 @@ def configure(scene, interior, device):
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = 0.18 if interior else -0.41
+    scene.view_settings.exposure = 0.23 if interior else -0.12
     scene.render.use_motion_blur = False
 
 
@@ -136,7 +136,7 @@ def sources(scene, spec, transform):
         data = bpy.data.lights.new("Warm wash", "POINT")
         data.energy = 24 * lamp["power"]
         data.color = lamp["color"]
-        data.shadow_soft_size = 0.18
+        data.shadow_soft_size = min(0.38, 0.12 + 0.075 * math.sqrt(lamp["power"]))
         o = bpy.data.objects.new(f"Pool of light {i + 1}", data)
         o.location = transform @ xyz(lamp["xyz"])
         scene.collection.objects.link(o)
@@ -209,6 +209,32 @@ FILLS = {
 }
 
 
+def coastal_air(scene, daylight):
+    world = scene.world
+    tint = next(n for n in world.node_tree.nodes if n.type == "MIX_RGB")
+    tint.inputs[2].default_value = (
+        (0.89, 0.96, 1, 1) if daylight else (0.88, 0.84, 0.92, 1)
+    )
+    world.name = "Marine daylight" if daylight else "Copper dusk"
+    # Dense near the water, clear above the skyline. Coordinates are in metres.
+    tree = scene.objects["Marine haze"].active_material.node_tree
+    scatter = next(n for n in tree.nodes if n.type == "VOLUME_SCATTER")
+    scatter.inputs["Anisotropy"].default_value = 0.44 if daylight else 0.59
+    position = tree.nodes.new("ShaderNodeNewGeometry")
+    position.location = (-1020, 0)
+    height = tree.nodes.new("ShaderNodeSeparateXYZ")
+    height.location = (-790, 0)
+    density = tree.nodes.new("ShaderNodeMapRange")
+    density.location = (-560, 0)
+    density.interpolation_type = "SMOOTHERSTEP"
+    density.inputs["From Max"].default_value = 165
+    density.inputs["To Min"].default_value = 0.00084 if daylight else 0.00112
+    density.inputs["To Max"].default_value = 0.00019
+    tree.links.new(position.outputs["Position"], height.inputs[0])
+    tree.links.new(height.outputs["Z"], density.inputs[0])
+    tree.links.new(density.outputs[0], scatter.inputs["Density"])
+
+
 def build(plot, device):
     bpy.ops.wm.open_mainfile(filepath=str(ROOT / "tools/Worli.blend"))
     exterior = bpy.context.scene
@@ -232,7 +258,10 @@ def build(plot, device):
         "haven": (0.69, 1, -0.32),
     }[key]
     sun.rotation_euler = Vector(direction).to_track_quat("-Z", "Y").to_euler()
-    if key in {"canopy", "meridian"}:
+    daylight = key in {"canopy", "meridian"}
+    coastal_air(exterior, daylight)
+    sun.data.angle = math.radians(1.3 if daylight else 3.2)
+    if daylight:
         env = next(
             n for n in exterior.world.node_tree.nodes if n.type == "TEX_ENVIRONMENT"
         )
