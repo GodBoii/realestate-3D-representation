@@ -252,6 +252,7 @@ export function build(container, open, toast) {
     flat = overhead;
     for (const id of [
       "shadow",
+      "penumbra",
       "piers",
       "rails",
       "decks",
