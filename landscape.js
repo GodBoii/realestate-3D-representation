@@ -1,4 +1,5 @@
 import { planting } from "./planting.js";
+import { leafMaterial } from "./street-planting.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -267,14 +268,7 @@ export function foliage(seed) {
     );
     geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
-    return new T.Mesh(
-      geometry,
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-        roughness: 0.68,
-      }),
-    );
+    return new T.Mesh(geometry, leafMaterial());
   }
   return { shrub, mesh };
 }
