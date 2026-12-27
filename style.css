@@ -808,6 +808,9 @@ form input {
   border-radius: 0 18px 18px 18px;
   box-shadow: 0 6px 16px #0005;
 }
+.site:not(.compact)::after {
+  content: " ↗";
+}
 .site.compact {
   padding: 6px 8px;
   font-size: 11px;
