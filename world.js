@@ -588,26 +588,24 @@ export async function build(root, onSelect, enter) {
       roads.light(0, power);
       visits.start(b, n, root, planView);
     },
-    inside(index, pano, floor) {
+    inside(index, floor) {
       size();
       controls.enabled = false;
-      if (!pano) {
-        ground.load();
-        tween = dolly = null;
-        plan = false;
-        shadowArea(false);
-        home.visible = marker.visible = false;
-        tower.visible = !!floor;
-        blocks.visible = base.visible = true;
-        for (const level of floors) level.position.y = level.userData.y;
-        tower.getObjectByName("Podium").position.y = 0;
-        dome.opacity.value = blocks.material.uniforms.fade.value = 1;
-        scene.fog = fog;
-        sea.alpha.value = 1;
-        terrain.opacity = 1;
-        roads.light(0, power);
-      }
-      tour.start(index, pano, floor, selected);
+      ground.load();
+      tween = dolly = null;
+      plan = false;
+      shadowArea(false);
+      home.visible = marker.visible = false;
+      tower.visible = !!floor;
+      blocks.visible = base.visible = true;
+      for (const level of floors) level.position.y = level.userData.y;
+      tower.getObjectByName("Podium").position.y = 0;
+      dome.opacity.value = blocks.material.uniforms.fade.value = 1;
+      scene.fog = fog;
+      sea.alpha.value = 1;
+      terrain.opacity = 1;
+      roads.light(0, power);
+      tour.start(index, floor, selected);
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
     },
     stop() {
