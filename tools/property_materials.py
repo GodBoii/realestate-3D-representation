@@ -85,20 +85,59 @@ def material(spec, interior):
             inp["Coat Weight"].default_value = 0.26
             inp["Coat Roughness"].default_value = 0.17
         ao = node("AmbientOcclusion", -368, 475)
-        ao.samples = 3
-        ao.inputs["Distance"].default_value = 0.24 if interior else 0.8
+        ao.samples = 4
+        ao.inputs["Distance"].default_value = 0.17 if interior else 0.62
         link(diffuse, ao.inputs["Color"])
-        link(ao.outputs[0], inp["Base Color"])
+        # Cycles already traces indirect light. Keep some bounce in deep seams.
+        contact = node("MixRGB", -135, 500)
+        contact.inputs[0].default_value = 0.48
+        link(diffuse, contact.inputs[1])
+        link(ao.outputs[0], contact.inputs[2])
+        link(contact.outputs[0], inp["Base Color"])
         normal = node("NormalMap", -766, -406)
-        normal.inputs["Strength"].default_value = 0.21 if kind == "stone" else 0.37
+        normal.uv_map = "UVMap"
+        normal.inputs["Strength"].default_value = {
+            "stone": 0.25,
+            "oak": 0.32,
+            "linen": 0.52,
+            "concrete": 0.55,
+        }.get(kind, 0.39)
         link(image("nor_gl", -343), normal.inputs["Color"])
         link(normal.outputs[0], inp["Normal"])
+        if spec["floor"]:
+            seam = node("Bump", -318, -385)
+            seam.invert = True
+            seam.inputs["Distance"].default_value = 0.0012
+            link(grout.outputs["Fac"], seam.inputs["Height"])
+            link(normal.outputs[0], seam.inputs["Normal"])
+            link(seam.outputs[0], inp["Normal"])
         rough = node("MapRange", -643, 32)
         rough.inputs["To Min"].default_value = max(0.085, spec["rough"] * 0.44)
         rough.inputs["To Max"].default_value = min(1, spec["rough"] * 1.3)
         link(image("Rough", 55), rough.inputs[0])
-        link(rough.outputs[0], inp["Roughness"])
-        if kind == "linen":
+        # Metre-scale wear crosses tile boundaries independently of the scan.
+        grain = node("TexNoise", -950, -835)
+        link(node("TexCoord", -1220, -835).outputs["Object"], grain.inputs[0])
+        grain.inputs["Scale"].default_value = 1.6 if spec["floor"] else 3.8
+        grain.inputs["Detail"].default_value = 5
+        wear = node("MapRange", -615, -830)
+        wear.inputs["To Min"].default_value = -0.115
+        wear.inputs["To Max"].default_value = 0.115
+        link(grain.outputs["Fac"], wear.inputs[0])
+        finish = node("Math", -355, 55)
+        finish.operation = "ADD"
+        finish.use_clamp = True
+        link(rough.outputs[0], finish.inputs[0])
+        link(wear.outputs[0], finish.inputs[1])
+        link(finish.outputs[0], inp["Roughness"])
+        if spec["floor"]:
+            polish = node("Math", -150, -390)
+            polish.operation = "MULTIPLY_ADD"
+            polish.inputs[1].default_value = 0.32
+            polish.inputs[2].default_value = 0.075
+            link(finish.outputs[0], polish.inputs[0])
+            link(polish.outputs[0], inp["Coat Roughness"])
+        if kind in {"linen", "cloth"}:
             inp["Sheen Weight"].default_value = 0.28
             inp["Subsurface Weight"].default_value = 0.09
             inp["Subsurface Scale"].default_value = 0.002
@@ -106,8 +145,17 @@ def material(spec, interior):
         vc = node("VertexColor", -433, 73)
         link(vc.outputs[0], inp["Base Color"])
         inp["Subsurface Weight"].default_value = 0.19
-        inp["Subsurface Scale"].default_value = 0.018
+        inp["Subsurface Scale"].default_value = 0.003
         inp["Subsurface Radius"].default_value = (0.53, 1, 0.32)
+        # Open leaf meshes have no interior for random-walk scattering.
+        leaf = node("BsdfTranslucent", 35, -620)
+        link(vc.outputs[0], leaf.inputs["Color"])
+        mix = node("MixShader", 335, 150)
+        mix.inputs[0].default_value = 0.23
+        link(bsdf.outputs[0], mix.inputs[1])
+        link(leaf.outputs[0], mix.inputs[2])
+        tree.nodes["Material Output"].location = (555, 150)
+        link(mix.outputs[0], tree.nodes["Material Output"].inputs[0])
     elif kind == "glass":
         # Thin windows preserve the skyline through successive partitions.
         inp["Roughness"].default_value = 0.065
