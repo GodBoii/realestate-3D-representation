@@ -1,4 +1,5 @@
 import * as T from "three";
+import { buildings as properties } from "./buildings.js";
 import { bandraSpan, spanCenter, spanRotation } from "./bandra.js";
 import {
   localPoint,
@@ -97,6 +98,9 @@ export function waterfront(base, land, buildings, textures, refresh) {
   brush.fillRect(-1024, -1024, 2048, 2048);
   const footprints = new Path2D();
   footprints.roundRect(-44, -33, 88, 66, 8);
+  // The five 39 ? 32 m plinths also need contact shadows outside the sun camera.
+  for (const { x, z } of properties.slice(1))
+    footprints.rect(2 * x - 39, 2 * z - 32, 78, 64);
   for (const [bottom, , [ring]] of buildings) {
     if (bottom > 1 || Math.hypot(...ring[0]) > 810) continue;
     footprints.moveTo(2 * ring[0][0], 2 * ring[0][1]);
