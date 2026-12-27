@@ -3,7 +3,10 @@ import { overviewLayout, splitPlots } from "./overview.js";
 import { coastalLight } from "./coastal-light.js";
 import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
-import { landmarks, offSite } from "./landmarks.js";
+import { floorTooltip } from "./floor-tooltip.js";
+import { podium } from "./location.js";
+import { buildings } from "./buildings.js";
+import { landmarks, offSite, propertyPicker } from "./landmarks.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -151,20 +154,17 @@ export async function build(root, onSelect, enter) {
   const floors = tower.children
     .filter((o) => o.name.startsWith("Level"))
     .sort((a, b) => a.position.y - b.position.y);
-  const hits = [],
-    glow = new Set();
+  const glow = new Set();
+  const tooltip = floorTooltip(root, canvas);
+  let pickProperty;
   landmarks(base, glow, textures);
   const arrange = overviewLayout(base, blocks, displaced);
   let overview = false;
   forecourts(base, site, textures, glow);
-  floors.forEach((f, i) => {
+  floors.forEach((f) => {
     f.userData.y = f.position.y;
     f.traverse((o) => {
       if (!o.isMesh) return;
-      if (i !== 14 && i < 30) {
-        o.userData.floor = i + 1;
-        hits.push(o);
-      }
       if (["lit", "gold"].includes(o.material.name)) glow.add(o.material);
     });
   });
@@ -483,6 +483,7 @@ export async function build(root, onSelect, enter) {
   function start(mode, n, holder, names, building) {
     overview = mode === "home";
     arrange(overview);
+    pickProperty = propertyPicker(base, -podium);
     property = building;
     cancelAnimationFrame(frame);
     tour.stop();
@@ -543,7 +544,7 @@ export async function build(root, onSelect, enter) {
     animate(performance.now());
   }
   function hit(e) {
-    if (!active || plan || tween || property) return;
+    if (!active || plan || tween || dolly) return;
     ray.setFromCamera(
       {
         x: (2 * e.clientX) / innerWidth - 1,
@@ -551,13 +552,28 @@ export async function build(root, onSelect, enter) {
       },
       camera,
     );
-    return ray.intersectObjects(hits, false)[0]?.object.userData.floor;
+    return pickProperty(
+      ray,
+      tower,
+      overview ? undefined : (property ?? buildings[0]),
+    );
   }
   canvas.onpointerdown = (e) => {
+    tooltip.hide();
     startPoint = [e.clientX, e.clientY];
   };
   canvas.onpointermove = (e) => {
-    if (!e.buttons) canvas.style.cursor = hit(e) ? "pointer" : "grab";
+    if (e.buttons || e.pointerType === "touch") return;
+    const target = hit(e);
+    if (!target) return tooltip.hide();
+    tooltip.show(
+      e.clientX,
+      e.clientY,
+      target.building.name +
+        " · " +
+        (target.level ? "Floor " + target.level : "Lobby"),
+      overview,
+    );
   };
   canvas.onclick = (e) => {
     if (
@@ -566,8 +582,11 @@ export async function build(root, onSelect, enter) {
       Math.hypot(e.clientX - startPoint[0], e.clientY - startPoint[1]) > 5
     )
       return;
-    const n = hit(e);
-    if (n) onSelect(n);
+    const target = hit(e);
+    if (!target) return;
+    if (overview) onSelect(target.level, target.building);
+    else if (!property && target.level && target.level !== 15)
+      onSelect(target.level);
   };
   function balconyWater(now) {
     if (reduce.matches) return;
@@ -624,6 +643,7 @@ export async function build(root, onSelect, enter) {
       if (floor && !reduce.matches) frame = requestAnimationFrame(balconyWater);
     },
     stop() {
+      tooltip.hide();
       if (overview) {
         arrange(false);
         overview = false;
