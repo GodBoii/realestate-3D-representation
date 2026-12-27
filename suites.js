@@ -1,3 +1,4 @@
+import { podium } from "./location.js";
 import { details } from "./room-details.js";
 import { floorFinish, contactLayer } from "./finishes.js";
 import { reflection } from "./reflections.js";
@@ -363,6 +364,13 @@ export function fitOut(b, level, textures, sky) {
   }
   details(kit, id, level, X, outdoor, bridge);
   kit.finish();
+  // The outside camera and the Cycles floor must face the same skyline.
+  const turn = id === "pearl" ? Math.PI / 2 : id === "meridian" ? -2.35 : 0;
+  const origin = new T.Vector3(
+    b.x + (id === "haven" && !bridge ? -12 : 0),
+    4 * (level - 1) - podium + (pool ? 4.38 : 0.58),
+    b.z,
+  );
   contactLayer(scene, barriers, width, bridge);
   const clear = (x, z, padding = 0.19) =>
     Math.abs(x) < X - 0.23 &&
@@ -374,5 +382,5 @@ export function fitOut(b, level, textures, sky) {
         z > c - padding &&
         z < d + padding,
     );
-  return { ...kit, rooms, width, clear, outdoor, bridge, water };
+  return { ...kit, turn, origin, rooms, width, clear, outdoor, bridge, water };
 }
