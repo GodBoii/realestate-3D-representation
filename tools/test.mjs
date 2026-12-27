@@ -166,6 +166,13 @@ try {
   await page.waitForSelector(".site");
   await page.waitForTimeout(2400);
   await snap("map");
+  assert.equal(await page.locator(".site:visible").count(), 6);
+  const aurelia = page.locator('[data-building="aurelia"]');
+  const marker = await aurelia.boundingBox();
+  await page.mouse.move(marker.x + marker.width / 2, marker.y - 45);
+  const preview = page.locator("#map .map-floor:visible");
+  await preview.waitFor();
+  assert.match(await preview.innerText(), /Aurelia .* Floor [0-9]+/);
   await page.selectOption("#place", "1");
   await page.waitForTimeout(1500);
   await snap("sea-link");
@@ -186,7 +193,11 @@ try {
   await page.selectOption("#place", "3");
   await click("pitch");
   await click("reset");
-  await page.locator(".site").click();
+  await page.locator('[data-building="pearl"]').click();
+  assert.equal(await page.innerText(".property h2"), "Pearl Hotel");
+  await click("map");
+  await aurelia.click();
+  await page.locator("#level").waitFor();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("menu");
