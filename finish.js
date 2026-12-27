@@ -128,12 +128,12 @@ const fragmentShader = `
 varying vec3 P,N;
 #ifdef CITY
 varying vec2 building;
-uniform sampler2D bays,relief,roughnessMap,daySky;
+uniform sampler2D relief,roughnessMap,daySky;
 #else
 uniform samplerCube contextMap;
 uniform float captured;
 #endif
-uniform sampler2D rooms,bed,kitchen,sky,masonry;
+uniform sampler2D bays,sky,masonry;
 uniform float night,day,fade;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
@@ -201,8 +201,7 @@ void main(){
  uv.y=clamp(uv.y*1.12+look.y*.21,.02,.98);
  float kind=hash(floor(grid)+vec2(8.,5.));
  if(kind<.5)uv.x=1.-uv.x;
- vec3 inside=mix(texture2D(rooms,uv).rgb,texture2D(bed,uv).rgb,step(.44,kind));
- inside=mix(inside,texture2D(kitchen,uv).rgb,step(.72,kind));
+ vec3 inside=texture2D(bays,(floor(vec2(kind,q)*16.)+uv)/16.).rgb;
  float curtain=step(uv.x,.37*kind)*(.6+.18*cos(uv.x*115.));
  inside=mix(inside,vec3(.62,.42,.23),curtain);
  vec2 pane=fract(grid*vec2(3.,1.));
@@ -244,9 +243,6 @@ export function finishTower(tower, blocks, sky, textures, probe) {
     relief: { value: textures.concrete.normalMap },
     roughnessMap: { value: textures.concrete.roughnessMap },
     daySky: { value: probe.daylight },
-    bed: { value: sample("r11.webp", true) },
-    kitchen: { value: sample("r21.webp", true) },
-    rooms: { value: sample("r01.webp", true) },
     sky: { value: sky.clone() },
     day: { value: 0 },
     night: { value: 0 },
