@@ -273,10 +273,7 @@ export function build(container, open, toast) {
   });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function go(n) {
-    const photo = document.querySelector("#photo");
     const eastern = n >= mumbai.length;
-    photo.style.display = eastern ? "none" : "";
-    if (!eastern) photo.querySelector("img").src = "/locations/" + n + ".jpg";
     document.querySelector(".places .over").textContent = eastern
       ? "Navi Mumbai · 3D map"
       : "Mumbai · 3D map";
