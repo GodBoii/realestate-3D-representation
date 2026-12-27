@@ -14,8 +14,8 @@ export const buildings = [
     type: "Coastal hotel",
     scene: "Infinity pool",
     levels: 21,
-    x: -124,
-    z: 283,
+    x: -39,
+    z: 80,
   },
   {
     id: "saffron",
@@ -32,8 +32,8 @@ export const buildings = [
     type: "Garden residences",
     scene: "Private terrace",
     levels: 18,
-    x: 117,
-    z: -196,
+    x: 39,
+    z: -52,
   },
   {
     id: "meridian",
@@ -41,7 +41,7 @@ export const buildings = [
     type: "Offices",
     scene: "Executive boardroom",
     levels: 36,
-    x: 191,
+    x: 185,
     z: -206,
   },
   {
@@ -50,7 +50,7 @@ export const buildings = [
     type: "All-suite hotel",
     scene: "Corner suite",
     levels: 25,
-    x: 260,
-    z: 50,
+    x: 109,
+    z: -168,
   },
 ];
