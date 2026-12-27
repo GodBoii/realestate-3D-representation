@@ -20,7 +20,6 @@ import {
   offSite,
   propertyPicker,
 } from "./landmarks.js";
-import { buildings } from "./buildings.js";
 import { gateway, gatewayCenter } from "./gateway.js";
 import { harbour } from "./harbour.js";
 import { vegetation, mapStreets } from "./map-streets.js";
@@ -197,16 +196,7 @@ export function landmarks(map) {
       const { origin, direction } = ray.ray;
       origin.set(x, y, -1).applyMatrix4(inverse);
       direction.set(x, y, 1).applyMatrix4(inverse).sub(origin).normalize();
-      const other = pickProperty(ray);
-      const hit = aurelia && ray.intersectObject(aurelia)[0];
-      if (!hit || (other && other.distance < hit.distance)) return other;
-      return {
-        building: buildings[0],
-        level: Math.min(
-          30,
-          Math.max(0, Math.floor((hit.point.y - podium) / 3.6) + 1),
-        ),
-      };
+      return pickProperty(ray, aurelia);
     },
     onRemove() {
       removed = true;
