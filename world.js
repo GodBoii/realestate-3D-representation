@@ -200,12 +200,12 @@ export async function build(root, onSelect, enter) {
   function eye() {
     if (property) {
       const distance =
-        Math.max(95, property.levels * 8.4, 87 / camera.aspect) *
+        Math.max(95, property.levels * 10.1, 87 / camera.aspect) *
         (small() ? 1.22 : 1);
       const bearing = {
         pearl: [-1, 0.52, -0.36],
         saffron: [-0.46, 0.64, 1],
-        canopy: [-1, 0.48, 0.48],
+        canopy: [-0.72, 0.46, 1],
         meridian: [-0.42, 0.38, 1],
         haven: [0.26, 0.39, 1],
       };
