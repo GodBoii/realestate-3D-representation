@@ -1,16 +1,24 @@
+import { floorTooltip } from "./floor-tooltip.js";
 import { spanCenter } from "./bandra.js";
 import { siteCenter } from "./location.js";
 import { gatewayCenter } from "./gateway.js";
 import { landmarks } from "./sea-link.js";
 import { imagery, streets, streetNames, finishWalls } from "./streets.js";
 import { Protocol } from "pmtiles";
-import { Map, Marker, addProtocol, setWorkerUrl } from "maplibre-gl";
+import { buildings } from "./buildings.js";
+import {
+  MercatorCoordinate,
+  Map,
+  Marker,
+  addProtocol,
+  setWorkerUrl,
+} from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 setWorkerUrl(workerUrl);
 addProtocol("pmtiles", new Protocol().tile);
 const mumbai = [
-  ["Aurelia, Worli", ...siteCenter, 17.08],
+  ["Worli properties", ...siteCenter, 16.52],
   ["Bandra–Worli Sea Link", ...spanCenter, 16.8],
   ["Lower Parel", 72.829, 18.998, 15.95],
   ["Marine Drive", 72.8238, 18.943, 15],
@@ -33,6 +41,23 @@ const naviMumbai = [
 const places = [...mumbai, ...naviMumbai];
 export function build(container, open, toast) {
   const home = siteCenter;
+  const origin = MercatorCoordinate.fromLngLat(home);
+  const unit = origin.meterInMercatorCoordinateUnits();
+  const position = ({ x, z }) =>
+    new MercatorCoordinate(origin.x + x * unit, origin.y + z * unit).toLngLat();
+  const plots = {
+    type: "MultiPoint",
+    coordinates: buildings.slice(1).map((b) => position(b).toArray()),
+  };
+  const overview = () => ({
+    center: position({ x: container.clientWidth < 740 ? 65 : 35, z: 60 }),
+    zoom:
+      16.52 +
+      Math.log2(
+        Math.min(1, container.clientWidth / 970, container.clientHeight / 770),
+      ),
+    bearing: 8,
+  });
   const root = location.origin;
   const vector = (url, other = {}) => ({
     type: "vector",
@@ -112,6 +137,7 @@ export function build(container, open, toast) {
           filter: [
             "all",
             layer.filter,
+            [">", ["distance", plots], 17],
             [
               "any",
               ["!", ["in", ["get", "h"], ["literal", [20, 21, 22, 25]]]],
@@ -186,10 +212,8 @@ export function build(container, open, toast) {
     container,
     canvasContextAttributes: { antialias: true },
     style,
-    center: home,
-    zoom: places[0][3],
+    ...overview(),
     pitch: 58,
-    bearing: -28,
     maxPitch: 75,
     maxZoom: 19,
     minZoom: 10,
@@ -215,9 +239,11 @@ export function build(container, open, toast) {
       };
     },
   });
+  let models;
   map.once("style.load", () => {
     finishWalls(map);
-    map.addLayer(landmarks(map), "names");
+    models = landmarks(map);
+    map.addLayer(models, "names");
   });
   let flat = false;
   map.on("pitch", () => {
@@ -236,16 +262,82 @@ export function build(container, open, toast) {
     ])
       map.setLayoutProperty(id, "visibility", flat ? "none" : "visible");
   });
-  const btn = document.createElement("button");
-  btn.textContent = "Aurelia ↗";
-  btn.className = "site";
-  btn.onclick = (e) => {
-    e.stopPropagation();
-    open();
-  };
-  new Marker({ element: btn, anchor: "bottom", offset: [0, -12] })
-    .setLngLat(home)
-    .addTo(map);
+  const markers = buildings.map((building) => {
+    const btn = document.createElement("button");
+    btn.textContent = building.name;
+    btn.className = "site";
+    btn.dataset.building = building.id;
+    btn.setAttribute(
+      "aria-label",
+      "Explore " + building.name + ", " + building.levels + " floors",
+    );
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      open(building);
+    };
+    new Marker({ element: btn, anchor: "top", offset: [0, 5] })
+      .setLngLat(position(building))
+      .addTo(map);
+    return btn;
+  });
+  // Keep labels close to their plots when a change of bearing aligns towers.
+  function updateMarkers() {
+    const placed = [];
+    for (const [i, btn] of markers.entries()) {
+      btn.hidden = map.getZoom() < 14;
+      if (btn.hidden) continue;
+      btn.classList.toggle("compact", map.getZoom() < 16.35);
+      const { x, y } = map.project(position(buildings[i]));
+      const w = btn.offsetWidth,
+        h = btn.offsetHeight;
+      let dy = 0;
+      let dx;
+      do {
+        dx = [0, -w / 4, w / 4, -w / 2, w / 2, -w * 0.6, w * 0.6].find(
+          (offset) =>
+            !placed.some(
+              (p) =>
+                Math.abs(x + offset - p.x) < (w + p.w) / 2 + 5 &&
+                Math.abs(y + dy - p.y) < h + 4,
+            ),
+        );
+        if (dx === undefined) dy += h + 5;
+      } while (dx === undefined);
+      placed.push({ x: x + dx, y: y + dy, w });
+      btn.style.translate = dx + "px " + dy + "px";
+    }
+  }
+  map.on("move", updateMarkers);
+  updateMarkers();
+  const tooltip = floorTooltip(container, map.getCanvas());
+  map.on("movestart", tooltip.hide);
+  map.on("mousemove", (e) => {
+    if (
+      map.isMoving() ||
+      e.originalEvent.buttons ||
+      e.originalEvent.target !== map.getCanvas()
+    )
+      return tooltip.hide();
+    const hit = models?.pick(e.point);
+    const block =
+      !hit &&
+      map.getLayer("buildings") &&
+      map.queryRenderedFeatures(e.point, { layers: ["buildings"] })[0];
+    if (!hit && !block) return tooltip.hide();
+    tooltip.show(
+      e.point.x,
+      e.point.y,
+      hit
+        ? hit.building.name +
+            " · " +
+            (hit.level ? "Floor " + hit.level : "Lobby")
+        : (block.properties.mapped ? "Mapped height" : "Estimated height") +
+            " · " +
+            block.properties.h +
+            " m",
+      !!hit,
+    );
+  });
   let warned = false;
   map.on("error", (e) => {
     console.warn(e.error.message);
@@ -255,21 +347,13 @@ export function build(container, open, toast) {
     }
   });
   map.on("click", (e) => {
-    if (map.queryRenderedFeatures(e.point, { layers: ["concept"] }).length) {
-      open();
-      return;
-    }
-    const feature = map.queryRenderedFeatures(e.point, {
-      layers: ["buildings"],
-    })[0];
-    if (feature)
-      toast(
-        (feature.properties.mapped
-          ? "OpenStreetMap model · "
-          : "Estimated height · ") +
-          feature.properties.h +
-          " m",
-      );
+    const hit = models?.pick(e.point);
+    if (hit) return open(hit.building);
+    if (
+      map.getLayer("concept") &&
+      map.queryRenderedFeatures(e.point, { layers: ["concept"] }).length
+    )
+      open(buildings[0]);
   });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function go(n) {
@@ -283,6 +367,7 @@ export function build(container, open, toast) {
       zoom: n === 1 && container.clientWidth < 600 ? 16.1 : zoom,
       pitch: n === 6 ? 10 : 58,
       bearing: n === 1 ? 75 : n === 5 ? -49 : -28,
+      ...(n === 0 ? overview() : {}),
       duration: reduced.matches ? 0 : 1850,
     });
   }
@@ -304,6 +389,7 @@ export function build(container, open, toast) {
       go(0);
     },
     stop() {
+      tooltip.hide();
       map.stop();
     },
     go,
