@@ -7,6 +7,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import bpy
+from coastal_air import coastal_air
 from mathutils import Vector
 
 root = Path.cwd()
@@ -31,7 +32,7 @@ s.render.use_motion_blur = True
 s.render.motion_blur_shutter = 0.5
 s.view_settings.view_transform = "AgX"
 s.view_settings.look = "AgX - Medium High Contrast"
-s.view_settings.exposure = -0.31
+s.view_settings.exposure = -0.12
 
 
 def node(owner, kind, x, y):
@@ -383,11 +384,14 @@ fog.node_tree.links.new(
     volume.outputs[0], fog.node_tree.nodes["Material Output"].inputs["Volume"]
 )
 air.data.materials.append(fog)
+coastal_air(s, daylight=False)
+sun.data.angle = math.radians(3.2)
 
 bpy.ops.object.camera_add()
 s.camera = cam = bpy.context.object
 cam.data.clip_end = 8000
 cam.data.lens = 43
+s.render.fps = 24
 s.frame_end = 120
 for frame, point in [(1, (-118, -153, 94)), (120, (-151, -101, 76))]:
     cam.location = point
