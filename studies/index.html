@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Worli | Architectural studies</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f5f2ea;
+        --ink: #242720;
+        --ochre: #8b4c28;
+        --rule: #cec8bb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          14px/1.4 "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      a,
+      button {
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button {
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      :focus-visible {
+        outline: 3px solid #aa612d;
+        outline-offset: 3px;
+      }
+      main,
+      header {
+        width: min(91%, 1520px);
+        margin: auto;
+      }
+      header,
+      .heading,
+      nav,
+      footer,
+      .views,
+      figcaption,
+      .controls,
+      .links {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .heading,
+      footer,
+      figcaption,
+      .controls {
+        justify-content: space-between;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+        min-height: 70px;
+        gap: 28px;
+      }
+      .wordmark {
+        font:
+          normal 19px Georgia,
+          serif;
+        letter-spacing: 0.22em;
+      }
+      nav {
+        gap: clamp(20px, 3vw, 64px);
+        white-space: nowrap;
+      }
+      nav a {
+        padding: 23px 0;
+        border-bottom: 2px solid transparent;
+        line-height: 22px;
+        color: #655f54;
+      }
+      nav a[aria-current],
+      nav a:hover {
+        color: var(--ochre);
+        border-color: currentColor;
+      }
+      .heading {
+        margin: clamp(22px, 4vh, 45px) 0 24px;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      .eyebrow,
+      footer,
+      figcaption span,
+      .count {
+        font:
+          11px/1.4 Consolas,
+          monospace;
+        letter-spacing: 0.105em;
+        text-transform: uppercase;
+      }
+      .eyebrow,
+      .count {
+        color: var(--ochre);
+      }
+      h1 {
+        margin: 5px 0 0;
+        font:
+          normal clamp(44px, 4.8vw, 82px)/1.03 Georgia,
+          serif;
+        letter-spacing: -0.05em;
+      }
+      .download {
+        display: inline-flex;
+        gap: 9px;
+        align-items: center;
+        border-bottom: 1px solid currentColor;
+        padding: 7px 0;
+        font-weight: 500;
+      }
+      .download:hover,
+      .open:hover {
+        color: var(--ochre);
+      }
+      .plates {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: clamp(14px, 2vw, 32px);
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .open {
+        display: block;
+        width: 100%;
+        background: #e3ddcf;
+        cursor: zoom-in;
+      }
+      img {
+        display: block;
+        width: 100%;
+        object-fit: cover;
+      }
+      #exterior {
+        aspect-ratio: 4/5;
+      }
+      #interior {
+        aspect-ratio: 8/5;
+      }
+      figcaption {
+        padding-top: 10px;
+        gap: 12px;
+      }
+      figcaption span {
+        color: #6b6256;
+      }
+      .views {
+        gap: 15px;
+        margin: 26px 0 32px;
+        align-items: stretch;
+        flex-wrap: wrap;
+      }
+      .views button {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        border-top: 1px solid var(--rule);
+        padding: 12px 0 4px;
+        color: #655f54;
+      }
+      .views button[aria-pressed="true"],
+      .views button:hover {
+        border-color: var(--ochre);
+        color: var(--ochre);
+      }
+      .views button[aria-pressed="true"] {
+        box-shadow: inset 0 1px currentColor;
+      }
+      .views img {
+        width: clamp(55px, 6vw, 96px);
+        aspect-ratio: 8/5;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        padding: 17px 0 30px;
+        color: #675f54;
+        gap: 24px;
+      }
+      dialog {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 15px 3vw 22px;
+        border: none;
+        color: #f6f1e8;
+        background: #141510;
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog img {
+        min-height: 0;
+        flex: 1;
+        object-fit: contain;
+      }
+      .controls {
+        gap: 18px;
+        padding: 8px 0;
+      }
+      .controls button,
+      .controls a {
+        padding: 10px;
+      }
+      .links {
+        gap: 14px;
+      }
+      .controls button:hover,
+      .controls a:hover {
+        color: #ecc291;
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      @media (max-width: 950px) {
+        header {
+          align-items: start;
+          flex-direction: column;
+          gap: 4px;
+          padding-top: 20px;
+        }
+        nav {
+          overflow: auto;
+          max-width: 100%;
+          gap: 22px;
+        }
+        nav a {
+          padding: 12px 0;
+        }
+        .views button {
+          flex-direction: column;
+          align-items: start;
+          gap: 7px;
+        }
+        .views img {
+          width: 100%;
+        }
+      }
+      @media (max-width: 640px) {
+        main,
+        header {
+          width: 92%;
+        }
+        nav {
+          flex-wrap: wrap;
+          gap: 0 18px;
+          font-size: 13px;
+          padding-bottom: 7px;
+        }
+        nav a {
+          padding: 7px 0;
+        }
+        .heading {
+          align-items: start;
+          flex-direction: column;
+          margin: 24px 0 15px;
+          gap: 4px;
+        }
+        .plates {
+          display: contents;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+        }
+        main figure:first-child {
+          order: 3;
+          margin-bottom: 25px;
+        }
+        main footer {
+          order: 4;
+        }
+        .views {
+          gap: 9px;
+          margin: 15px 0 26px;
+          font-size: 12px;
+        }
+        .views button {
+          flex: 0 0 calc((100% - 18px) / 3);
+          padding-top: 7px;
+        }
+        footer {
+          flex-wrap: wrap;
+          gap: 6px 18px;
+        }
+        .controls {
+          flex-wrap: wrap;
+          gap: 4px;
+          font-size: 13px;
+        }
+        .controls button,
+        .controls a {
+          padding: 10px 6px;
+        }
+        .links {
+          gap: 8px;
+        }
+        .eyebrow,
+        footer,
+        figcaption span {
+          font-size: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wordmark">AURELIA</div>
+      <nav aria-label="Properties"></nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="eyebrow"></div>
+          <h1></h1>
+        </div>
+        <a class="download" download
+          >Download Blender scene
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            aria-hidden="true"
+          >
+            <path d="M10 2V13M5 8l5 5 5-5M3 12v5h14v-5" /></svg
+        ></a>
+      </div>
+      <div class="plates">
+        <figure>
+          <button class="open" aria-label="Enlarge exterior">
+            <img id="exterior" alt="" />
+          </button>
+          <figcaption>Exterior <span id="height"></span></figcaption>
+        </figure>
+        <figure>
+          <button class="open" aria-label="Enlarge selected view">
+            <img id="interior" alt="" />
+          </button>
+          <figcaption aria-live="polite">
+            <b id="caption"></b><span id="floor"></span>
+          </figcaption>
+        </figure>
+      </div>
+      <div
+        class="views"
+        role="group"
+        aria-label="Interior and amenity views"
+      ></div>
+      <footer>
+        <span>Worli &nbsp; / &nbsp; Mumbai</span
+        ><span>Concept studies &nbsp; &middot; &nbsp; Blender Cycles</span>
+      </footer>
+    </main>
+    <dialog aria-label="Full size render">
+      <div class="controls">
+        <span id="title"></span
+        ><button id="close" aria-label="Close enlarged view">
+          Close &nbsp; &#10005;
+        </button>
+      </div>
+      <img id="large" alt="" />
+      <div class="controls">
+        <a id="original" target="_blank" rel="noopener">Original PNG &#8599;</a>
+        <div class="links">
+          <button id="prev" aria-label="Previous image">&#8592; Previous</button
+          ><span id="number"></span
+          ><button id="next" aria-label="Next image">Next &#8594;</button>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      const catalogue = [
+        [
+          "pearl",
+          "Pearl Hotel",
+          21,
+          "Coastal hotel",
+          [
+            ["salon", "Ocean salon", 14],
+            ["king", "King suite", 14],
+            ["reception", "Reception", 1],
+            ["pool", "Infinity pool", 21],
+          ],
+        ],
+        [
+          "saffron",
+          "Saffron House",
+          7,
+          "Boutique hotel",
+          [
+            ["courtyard", "Courtyard restaurant", 1],
+            ["arcade", "Dining arcade", 1],
+            ["salon", "Guest salon", 4],
+            ["king", "King suite", 4],
+            ["bar", "Sunset bar", 7],
+          ],
+        ],
+        [
+          "canopy",
+          "Canopy",
+          18,
+          "Garden residences",
+          [
+            ["living", "Living room", 12],
+            ["terrace", "Private terrace", 12],
+            ["lobby", "Garden lobby", 1],
+            ["garden", "Roof garden", 18],
+          ],
+        ],
+        [
+          "meridian",
+          "Meridian",
+          36,
+          "Offices",
+          [
+            ["boardroom", "Boardroom", 34],
+            ["lounge", "Partners' lounge", 34],
+            ["lobby", "Exchange lobby", 1],
+            ["club", "Directors' club", 36],
+          ],
+        ],
+        [
+          "haven",
+          "Haven Suites",
+          25,
+          "All-suite hotel",
+          [
+            ["bridge", "Skybridge", 18],
+            ["corner", "Corner suite", 18],
+            ["spa", "Sky spa", 19],
+            ["tea-house", "Tea house", 1],
+            ["tatami", "Tatami suite", 12],
+          ],
+        ],
+      ];
+      const $ = (s) => document.querySelector(s);
+      const dialog = $("dialog");
+      let property, selected, slide;
+      function showImage(node, view) {
+        node.alt = property[1] + " / " + view[1];
+        node.src = property[0] + "/" + view[0] + ".png";
+      }
+      function select(index) {
+        selected = index;
+        const view = property[4][index];
+        showImage($("#interior"), view);
+        $("#caption").textContent = view[1];
+        $("#floor").textContent = "Level " + String(view[2]).padStart(2, "0");
+        Array.from($(".views").children).forEach((item, i) =>
+          item.setAttribute("aria-pressed", i === index),
+        );
+      }
+      function display() {
+        if (dialog.open) dialog.close();
+        property =
+          catalogue.find((p) => p[0] === location.hash.slice(1)) ||
+          catalogue[0];
+        const [id, name, levels, type, views] = property;
+        document.title = name + " | Worli";
+        $("h1").textContent = name;
+        $(".eyebrow").textContent =
+          "0" +
+          (catalogue.indexOf(property) + 1) +
+          " / 05   " +
+          String.fromCharCode(183) +
+          "   " +
+          type;
+        $("#height").textContent = levels + " levels";
+        $(".download").href = id + "/" + id + ".blend";
+        for (const a of $("nav").children) {
+          if (a.hash === "#" + id) a.setAttribute("aria-current", "page");
+          else a.removeAttribute("aria-current");
+        }
+        showImage($("#exterior"), ["exterior", "Exterior"]);
+        $(".views").replaceChildren(
+          ...views.map((view, i) => {
+            const button = document.createElement("button"),
+              thumb = document.createElement("img");
+            showImage(thumb, view);
+            thumb.alt = "";
+            button.append(thumb, document.createTextNode(view[1]));
+            button.onclick = () => select(i);
+            return button;
+          }),
+        );
+        select(0);
+      }
+      function inspect(index) {
+        const views = [["exterior", "Exterior"], ...property[4]];
+        slide = (index + views.length) % views.length;
+        showImage($("#large"), views[slide]);
+        $("#original").href = $("#large").src;
+        $("#title").textContent = $("#large").alt;
+        $("#number").textContent = slide + 1 + " / " + views.length;
+        if (!dialog.open) dialog.showModal();
+      }
+      for (const [id, name] of catalogue) {
+        const a = document.createElement("a");
+        a.textContent = name;
+        a.href = "#" + id;
+        $("nav").append(a);
+      }
+      $("#exterior").parentElement.onclick = () => inspect(0);
+      $("#interior").parentElement.onclick = () => inspect(selected + 1);
+      $("#prev").onclick = () => inspect(slide - 1);
+      $("#next").onclick = () => inspect(slide + 1);
+      $("#close").onclick = () => dialog.close();
+      dialog.onkeydown = (e) => {
+        if (e.key === "ArrowLeft") inspect(slide - 1);
+        if (e.key === "ArrowRight") inspect(slide + 1);
+      };
+      window.addEventListener("hashchange", display);
+      display();
+    </script>
+  </body>
+</html>
