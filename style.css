@@ -802,10 +802,26 @@ form input {
 .site {
   background: #ffe4b4;
   color: #161921;
-  padding: 11px 18px;
-  font: 600 14px Manrope;
-  border-radius: 20px 20px 20px 0;
+  white-space: nowrap;
+  padding: 8px 12px;
+  font: 600 12px Manrope;
+  border-radius: 0 18px 18px 18px;
   box-shadow: 0 6px 16px #0005;
+}
+.site.compact {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.map-floor {
+  position: absolute;
+  pointer-events: none;
+  background: #121926ed;
+  color: #ffe4b4;
+  padding: 7px 12px;
+  font: 600 13px Manrope;
+  border-radius: 8px;
+  white-space: nowrap;
+  z-index: 2;
 }
 .site:hover {
   background: white;
