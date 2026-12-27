@@ -95,9 +95,29 @@ export function crown(seed, small = false) {
   g.computeVertexNormals();
   return g;
 }
-export const leafMaterial = () =>
-  new T.MeshStandardMaterial({
+export function leafMaterial() {
+  const material = new T.MeshStandardMaterial({
     side: T.DoubleSide,
     vertexColors: true,
     roughness: 0.68,
   });
+  // Approximate thin-leaf scattering using the shadowed incoming irradiance.
+  // Brown branch vertices have no transmission.
+  material.onBeforeCompile = (shader) => {
+    const lights = T.ShaderChunk.lights_fragment_begin.replaceAll(
+      "RE_Direct( directLight,",
+      `{
+        float leaf=smoothstep(.0,.045,diffuseColor.g-diffuseColor.r);
+        float wrap=pow(max(0.,dot(-directLight.direction,geometryViewDir)),3.);
+        float back=max(0.,-dot(directLight.direction,geometryNormal));
+        reflectedLight.directDiffuse+=leaf*(.12+.66*wrap)*back*directLight.color*diffuseColor.rgb*vec3(1.35,1.,.42);
+      }
+      RE_Direct( directLight,`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_fragment_begin>",
+      lights,
+    );
+  };
+  return material;
+}
