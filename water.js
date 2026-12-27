@@ -33,20 +33,23 @@ export function water(base, sky, daylight) {
  void main(){
  vec2 p=world.xz;
  float wave=noise(p*vec2(.29,1.45)+phase*.35)-.5;
- float detail=noise(p*vec2(.95,3.6)-phase*.55)-.5;
+ float footprint=length(fwidth(p));
+ float detail=(noise(p*vec2(.95,3.6)-phase*.55)-.5)*(1.-smoothstep(.12,1.,footprint));
+ wave*=1.-smoothstep(.55,3.,footprint);
  float swell=noise(p*vec2(.023,.087)+phase*.088)-.5;
  float band=noise(p*.008);
  vec3 normal=normalize(vec3(wave*.17+swell*.12,1.,wave*.23+detail*.14));
  vec3 r=reflect(normalize(world-cameraPosition),normal);
- vec2 uv=vec2(fract(atan(r.z,r.x)*.15915+.116),.5+asin(abs(r.y))*.31831);
+ vec2 uv=vec2(fract(atan(r.z,r.x)*.15915+.5),.5+asin(abs(r.y))*.31831);
  vec3 col=texture2D(sky,uv).rgb*vec3(1.,.69,.55);
+ col/=(.86+col*.72);
  float glint=pow(max(0.,dot(r,normalize(vec3(-1.,.108,.11)))),420.);
  float ripple=clamp(.42+wave*.55+detail*.34+swell*.6,0.,1.);
  float grazing=pow(1.-abs(normalize(world-cameraPosition).y),4.);
  vec3 dusk=mix(vec3(.014,.047,.054),vec3(.16,.152,.147),ripple);
  col=mix(dusk,col*.81+vec3(.05,.038,.03),grazing*.86)+vec3(1.,.43,.13)*glint*2.;
  vec3 daySea=mix(vec3(.006,.041,.048),vec3(.04,.145,.15),band*.4+ripple*.6);
- col=mix(col,daySea+grazing*texture2D(daylight,vec2(fract(uv.x+.332),uv.y)).rgb*.68+vec3(.25)*glint,max(0.,light-1.));
+ col=mix(col,daySea+grazing*texture2D(daylight,uv).rgb*.68+vec3(.25)*glint,max(0.,light-1.));
  float air=1.-exp(-length(world-cameraPosition)*.00057);
  vec3 haze=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),max(0.,light-1.));
  col=mix(col*min(1.42,light),haze,air);
