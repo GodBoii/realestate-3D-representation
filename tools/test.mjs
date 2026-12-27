@@ -19,6 +19,10 @@ try {
     reducedMotion: "reduce",
   });
   const errors = [];
+  page.on("request", (request) => {
+    if (/\/(?:t\d|r\d\d|view0)\.webp|\/locations\/\d+\.jpg/.test(request.url()))
+      errors.push(request.url());
+  });
   page.on("pageerror", (err) => errors.push(err.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 150));
@@ -49,11 +53,10 @@ try {
   await click("toggle");
   assert.ok(await film.evaluate((v) => v.paused));
   assert.equal(await film.evaluate((v) => v.videoWidth), 1920);
-  await click("next");
-  await click("prev");
   await click("amenities");
-  await click("pic2");
-  assert.equal(await page.locator("main h1").innerText(), "Fitness studio");
+  await page.locator("#way").waitFor();
+  assert.equal(await page.inputValue("#way"), "pool");
+  await page.selectOption("#way", "garden");
   await click("tower");
   await page.locator("#model canvas").waitFor({ state: "visible" });
   for (const [id, levels] of [
@@ -131,7 +134,7 @@ try {
   await page.locator("#viewLevel").blur();
   await page.keyboard.press("Escape");
   await page.locator(".pin").first().click();
-  await click("walk");
+  assert.equal(await page.inputValue("#way"), "0");
   await snap("walk");
   await click("curtain");
   await click("curtain");
@@ -139,13 +142,11 @@ try {
   await page.selectOption("#way", "1");
   await snap("bed");
   await page.selectOption("#way", "0");
-  await click("room");
-  await click("pano");
-  await click("tv");
-  await click("channel");
-  await click("room");
-  await click("detail");
-  await click("next");
+  await page.locator(".back").click();
+  assert.equal(await page.inputValue("#level"), "12");
+  await click("walk");
+  assert.equal(await page.inputValue("#way"), "0");
+  assert.equal(await page.locator("#media img, main img").count(), 0);
   await click("contact");
   await page.fill("[name=name]", "Test Guest");
   await page.fill("[name=email]", "test@example.com");
@@ -168,10 +169,7 @@ try {
   await page.selectOption("#place", "1");
   await page.waitForTimeout(1500);
   await snap("sea-link");
-  assert.equal(
-    await page.locator("#photo img").getAttribute("src"),
-    "/locations/1.jpg",
-  );
+  assert.equal(await page.locator("#photo").count(), 0);
   const archive = page.waitForResponse(
     (response) =>
       response.url().endsWith("/navi.pmtiles") && response.status() === 206,
@@ -186,30 +184,20 @@ try {
   await page.waitForTimeout(1500);
   await snap("vashi");
   await page.selectOption("#place", "3");
-  await page.click("#photo");
-  const shot = page.locator(".location-shot img");
-  await shot.evaluate((image) => image.decode());
-  assert.equal(await shot.getAttribute("alt"), "Marine Drive");
-  await page.keyboard.press("Escape");
-  assert.equal(await page.locator("dialog").isVisible(), false);
   await click("pitch");
   await click("reset");
-  assert.equal(
-    await page.locator("#photo img").getAttribute("src"),
-    "/locations/0.jpg",
-  );
   await page.locator(".site").click();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("menu");
   await click("amenities");
-  await click("next");
+  await page.selectOption("#way", "garden");
   await snap("mobile");
   await click("home");
   assert.equal(await page.locator("main h1").innerText(), "Aurelia");
   assert.deepEqual(errors, []);
   console.log(
-    "Tour, 3D, panorama, map, navigation, reduced motion and enquiry tests passed",
+    "Tour, 3D walkthrough, map, navigation, reduced motion and enquiry tests passed",
   );
 } finally {
   await browser.close();
