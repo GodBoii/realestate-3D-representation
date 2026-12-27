@@ -1,5 +1,6 @@
 import { MercatorCoordinate } from "maplibre-gl";
 import {
+  Raycaster,
   Camera,
   DirectionalLight,
   HemisphereLight,
@@ -14,6 +15,12 @@ import { bandraSpan, spanRotation, spanCenter } from "./bandra.js";
 import { siteCenter, podium } from "./location.js";
 import { buildingDetails } from "./city-detail.js";
 
+import {
+  landmarks as properties,
+  offSite,
+  propertyPicker,
+} from "./landmarks.js";
+import { buildings } from "./buildings.js";
 import { gateway, gatewayCenter } from "./gateway.js";
 import { harbour } from "./harbour.js";
 import { vegetation, mapStreets } from "./map-streets.js";
@@ -40,6 +47,11 @@ export function landmarks(map) {
   sun.position.set(2, 3, -1);
   scene.add(span, district, sun, new HemisphereLight(0xfffaff, 0x8f9dac, 1.95));
   district.position.y = podium;
+  properties(district, new Set());
+  const pickProperty = propertyPicker(district, 0);
+  const inverse = new Matrix4(),
+    ray = new Raycaster();
+  let aurelia;
   let renderer,
     removed = false;
   const streets = mapStreets(map);
@@ -110,6 +122,7 @@ export function landmarks(map) {
               o.material.emissive.set(0x92522a);
           });
           district.add(tower);
+          aurelia = tower;
           // Keep the compact extrusion as a pick target and as the loading fallback.
           map.setPaintProperty("concept", "fill-extrusion-opacity", 0);
           map.triggerRepaint();
@@ -122,7 +135,7 @@ export function landmarks(map) {
         })
         .then(({ buildings }) => {
           if (removed) return;
-          district.add(buildingDetails(buildings));
+          district.add(buildingDetails(buildings.filter(offSite)));
           map.triggerRepaint();
         })
         .catch((err) => console.warn("Building details unavailable", err));
@@ -173,6 +186,27 @@ export function landmarks(map) {
         .multiply(local);
       renderer.resetState();
       renderer.render(scene, camera);
+    },
+    pick(point) {
+      if (map.getPitch() < 3 || map.getZoom() < 14 || !district.visible) return;
+      // The custom projection includes the view transform and local metre scale.
+      inverse.copy(camera.projectionMatrix).invert();
+      const canvas = map.getCanvas();
+      const x = (2 * point.x) / canvas.clientWidth - 1;
+      const y = 1 - (2 * point.y) / canvas.clientHeight;
+      const { origin, direction } = ray.ray;
+      origin.set(x, y, -1).applyMatrix4(inverse);
+      direction.set(x, y, 1).applyMatrix4(inverse).sub(origin).normalize();
+      const other = pickProperty(ray);
+      const hit = aurelia && ray.intersectObject(aurelia)[0];
+      if (!hit || (other && other.distance < hit.distance)) return other;
+      return {
+        building: buildings[0],
+        level: Math.min(
+          30,
+          Math.max(0, Math.floor((hit.point.y - podium) / 3.6) + 1),
+        ),
+      };
     },
     onRemove() {
       removed = true;
