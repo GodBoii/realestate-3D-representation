@@ -294,7 +294,20 @@ export function landmarks(base, glow, textures) {
       for (let i = 0; i < 3; i++) part(light, 0, roof + 2 * i, 0, 19, 0.22, 17);
     } else if (id === "saffron") {
       for (const side of [-1, 1]) garden(side * 5.6, 1, 10, 4);
-      part(water, 0, 0.6, 2, 5, 0.24, 5, oval);
+      part(stone, 0, 0.82, -0.7, 2.56, 0.5, 2.56, oval);
+      part(oak, 0, 2.5, -0.7, 0.31, 3.1, 0.31);
+      part(hedge, 0, 4, -0.7, 4.8, 3.72, 4.8, tree);
+      for (const x of [-12, 12]) {
+        for (const k of [-1, 1])
+          for (const j of [-1, 1])
+            part(oak, x + 3 * k, roof + 1.94, 3 + 6 * j, 0.16, 3.57, 0.16);
+        for (const k of [-1, 1])
+          part(oak, x + 3 * k, roof + 3.7, 3, 0.24, 0.19, 12.35);
+        for (let i = -14; i <= 14; i++)
+          part(oak, x, roof + 3.87, 3 + i * 0.43, 6.62, 0.17, 0.14);
+        part(clay, x, roof + 0.82, 3, 1.04, 1.13, 7);
+        part(stone, x, roof + 1.44, 3, 1.19, 0.12, 7.26);
+      }
       for (const side of [-1, 1]) {
         for (let j = -2; j <= 8; j += 4) {
           part(oak, side * 5, 1.25, j, 1.7, 0.16, 1.7, oval);
@@ -307,6 +320,97 @@ export function landmarks(base, glow, textures) {
     } else if (id === "haven") {
       for (const a of [-12, 12]) garden(a, roof + 0.5, 8, 11);
       garden(0, 76.5, 3, 13);
+    }
+    // Give each silhouette a readable termination at skyline and street scales.
+    if (id === "pearl") {
+      for (let n = 1; n <= levels; n++) {
+        const shift = 2 * Math.sin(n * 0.34 - 0.34);
+        for (let j = 0; j < 48; j++) {
+          const t = (j * Math.PI) / 24;
+          part(
+            bronze,
+            shift + 16.71 * Math.sin(t),
+            4 * n + 0.78,
+            12.71 * Math.cos(t),
+            0.045,
+            1.03,
+            0.05,
+            box,
+            t,
+          );
+        }
+        if (n % 3 === 0)
+          part(light, shift, n * 4 - 0.225, 0, 34.04, 0.046, 26.04, rail);
+      }
+      for (let j = -36; j <= 36; j++)
+        part(oak, j * 0.262, roof + 3.17, -6, 0.112, 0.17, 4.25);
+    } else if (id === "saffron") {
+      for (const side of [-1, 1]) {
+        for (let n = 0; n < levels; n++) {
+          const y = 4 * n;
+          for (let j = -1; j <= 1; j++) {
+            const x = side * 12 + j * 4;
+            part(stone, x, y + 2.34, 14, 0.86, 0.145, 0.84);
+            part(bronze, x, y + 1.68, 14.38, 0.23, 0.78, 0.22);
+            part(light, x, y + 1.68, 14.51, 0.14, 0.57, 0.08);
+          }
+          for (let j = -11; j <= 11; j++) {
+            const x = side * 12 + j * 0.425;
+            part(clay, x, y + 4.65, 13.73, 0.105, 0.85, 0.18);
+            if (j % 2 === 0)
+              part(bronze, x, y + 4.62, 13.84, 0.19, 0.19, 0.055);
+          }
+          part(stone, side * 12, y + 5.08, 13.73, 10, 0.105, 0.3);
+        }
+      }
+    } else if (id === "canopy") {
+      for (let n = 3; n <= levels; n += 3) {
+        const z = 14.5 - n;
+        for (const side of [-1, 1]) {
+          const x = side * 10;
+          for (const dx of [-3, 3])
+            part(oak, x + dx, n * 4 + 1.62, z, 0.16, 2.8, 0.16);
+          part(oak, x, n * 4 + 3, z, 6.6, 0.24, 0.21);
+          for (let j = -8; j <= 8; j++)
+            part(oak, x + j * 0.39, n * 4 + 3.2, z - 1, 0.16, 0.16, 2.7);
+        }
+      }
+    } else if (id === "meridian") {
+      for (const side of [-1, 1]) {
+        for (let j = -8; j <= 8; j++) {
+          const height = 6.5 + 2.2 * Math.cos(j * 0.19);
+          part(
+            bronze,
+            j * 1.16,
+            roof + height * 0.5,
+            side * 8.65,
+            0.16,
+            height,
+            0.48,
+          );
+        }
+        for (let tier = 0; tier < 3; tier++) {
+          const w = 30.55 - tier * 4,
+            d = 24.55 - tier * 2;
+          part(light, 0, tier * 48 + 47.85, (side * d) / 2, w, 0.08, 0.12);
+          part(light, (side * w) / 2, tier * 48 + 47.85, 0, 0.12, 0.08, d);
+        }
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        for (let j = -13; j <= 13; j++) {
+          const a = j * 0.49;
+          part(oak, a, 72, side * 4.23, 0.095, 7.7, 0.31, box, 0.32);
+        }
+        for (let j = 0; j < 3; j++)
+          part(bronze, 0, 68.18 + j * 3.83, side * 4.47, 14, 0.155, 0.18);
+        for (let n = 1; n < levels; n++) {
+          const x = side * 12;
+          part(oak, x, n * 4 + 0.62, 10.78, 10, 0.07, 0.11);
+          for (let j = -4; j <= 4; j++)
+            part(oak, x + j * 1.23, n * 4 + 0.39, 10.78, 0.057, 0.52, 0.09);
+        }
+      }
     }
     const group = new T.Group();
     group.name = id;
