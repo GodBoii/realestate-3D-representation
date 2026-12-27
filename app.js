@@ -185,6 +185,10 @@ function changeFloor(n) {
   world?.select(n);
 }
 
+function visitBuilding(b) {
+  return switchView("tower", b === buildings[0] ? undefined : b);
+}
+
 function directory() {
   dialog.querySelector("section").innerHTML =
     title("Worli · Mumbai", "Buildings") +
@@ -534,7 +538,7 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
     icons();
     try {
       atlas ??= import("./city.js").then((m) =>
-        m.build($("#map"), () => show("tower"), toast),
+        m.build($("#map"), visitBuilding, toast),
       );
       city = await atlas;
       if (mode !== "map") return;
@@ -631,7 +635,7 @@ document.addEventListener("click", async (e) => {
   }
   if (go.startsWith("visit-")) {
     const b = buildings.find((b) => go === "visit-" + b.id);
-    return switchView("tower", b === buildings[0] ? undefined : b);
+    return visitBuilding(b);
   }
   if ((go === "reset" || go === "street") && $("#property-floor"))
     $("#property-floor").value = "";
