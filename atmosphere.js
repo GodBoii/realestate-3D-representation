@@ -19,23 +19,29 @@ export function radiance(renderer, dusk, daylight) {
         dusk: { value: dusk },
         daylight: { value: daylight },
         sun: { value: 0 },
+        night: { value: 0 },
       },
       vertexShader: `varying vec2 st;
     void main(){st=uv; gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `varying vec2 st;
     uniform sampler2D daylight,dusk;
-    uniform float sun;
+    uniform float sun,night;
     void main(){
       vec3 light=mix(texture2D(dusk,st).rgb,texture2D(daylight,st).rgb,sun);
-      gl_FragColor=vec4(light,1.);
+      // Retain cloud contrast without reflecting the orange solar hotspot at night.
+      float luminance=dot(light,vec3(.2126,.7152,.0722));
+      vec3 moon=vec3(.31,.52,.92)*luminance/(1.+luminance);
+      gl_FragColor=vec4(mix(light,moon,night),1.);
     }`,
     }),
   );
-  let last = -1;
-  function update(day) {
-    if (last === day) return;
+  let last = -1,
+    lastNight = -1;
+  function update(day, night = 0) {
+    if (last === day && lastNight === night) return;
     const previous = renderer.getRenderTarget();
     mixLight.material.uniforms.sun.value = day;
+    mixLight.material.uniforms.night.value = night;
     renderer.setRenderTarget(target);
     try {
       mixLight.render(renderer);
@@ -44,6 +50,7 @@ export function radiance(renderer, dusk, daylight) {
     }
     target.texture.needsPMREMUpdate = true;
     last = day;
+    lastNight = night;
   }
   update(0);
   return { sky: target.texture, update };
@@ -59,6 +66,7 @@ export function atmosphere(scene, sky, daylight) {
     day: { value: 0 },
     night: { value: 0 },
     opacity: { value: 1 },
+    solar: { value: new T.Vector3(-270, 44, 30).normalize() },
   };
   const dome = new T.Mesh(
     new T.SphereGeometry(6200, 48, 24),
@@ -75,6 +83,7 @@ export function atmosphere(scene, sky, daylight) {
   }`,
       fragmentShader: `
   uniform sampler2D map,daylight;
+  uniform vec3 solar;
   uniform float day,night,opacity;
   varying vec3 direction;
   void main(){
@@ -94,8 +103,10 @@ export function atmosphere(scene, sky, daylight) {
    vec3 horizon=mix(vec3(.162,.099,.082),vec3(.42,.53,.65),day);
    horizon=mix(horizon,vec3(.018,.026,.052),night);
    rgb=mix(horizon,rgb,smoothstep(-.025,.134,p.y));
-   float alignment=max(0.,dot(p,normalize(vec3(-1.,.106,.104))));
-   rgb+=vec3(1.,.47,.19)*(.31*pow(alignment,24.)+.23*pow(alignment,550.))*(1.-day)*(1.-night);
+   float alignment=clamp(dot(p,solar),0.,1.);
+   float disc=smoothstep(.99991,.99997,alignment);
+   vec3 glow=mix(vec3(1.,.47,.19),vec3(1.,.91,.76),day);
+   rgb+=glow*(.24*pow(alignment,24.)+.44*pow(alignment,550.)+3.*disc)*(1.-night);
    gl_FragColor=vec4(rgb,opacity);
    #include <colorspace_fragment>
   }`,
@@ -139,13 +150,16 @@ export function seaBreeze(base, phase, dome) {
       uniform float phase,day,night,opacity;
       varying float strength;
       void main(){
-        float seed=dot(position,vec3(31.,42.,16.));
+        float seed=mod(dot(position,vec3(31.,42.,16.)),6.283185);
         float t=phase*(.18+.08*sin(seed))+seed;
-        vec3 p=position+vec3(1.8*sin(t),.34*sin(t*2.4),1.2*cos(t));
+        // A travelling gust lifts neighbouring particles together.
+        float gust=sin(dot(position.xz,vec2(.23,.09))-phase*.72);
+        vec3 p=position+vec3(1.8*sin(t)+gust,.34*sin(t*2.4)+.24*gust,1.2*cos(t));
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
-        gl_PointSize=clamp(25./max(.01,-eye.z),1.,5.);
-        strength=opacity*(1.-smoothstep(6.,32.,-eye.z))*(.22+.23*sin(2.*t))*(1.-.5*day-.75*night);
+        gl_PointSize=clamp((23.+11.*cos(seed))/max(.01,-eye.z),1.,5.);
+        float fade=smoothstep(.8,3.,-eye.z)*(1.-smoothstep(8.,38.,-eye.z));
+        strength=opacity*fade*(.23+.21*sin(2.*t))*(1.-.56*day-.72*night);
       }`,
     fragmentShader: `
       varying float strength;
