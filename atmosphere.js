@@ -2,6 +2,14 @@ import { buildings } from "./buildings.js";
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
+// Share the angular colour response between the dome and PMREM filtering.
+const skyLight = `
+vec3 skyLight(vec3 sunset,vec3 noon,float height,float day){
+ float haze=exp(-max(0.,height)*8.);
+ sunset*=mix(vec3(.65,.72,.94),vec3(1.24,.68,.49),haze);
+ return mix(sunset,noon*1.18,day);
+}`;
+
 // Maintain a single environment for the city, furnished rooms and pools.
 // Refresh the expensive specular convolution only when the time control settles.
 export function radiance(renderer, dusk, daylight) {
@@ -26,8 +34,9 @@ export function radiance(renderer, dusk, daylight) {
       fragmentShader: `varying vec2 st;
     uniform sampler2D daylight,dusk;
     uniform float sun,night;
+    ${skyLight}
     void main(){
-      vec3 light=mix(texture2D(dusk,st).rgb,texture2D(daylight,st).rgb,sun);
+      vec3 light=skyLight(texture2D(dusk,st).rgb,texture2D(daylight,st).rgb,sin((st.y-.5)*3.14159265),sun);
       // Retain cloud contrast without reflecting the orange solar hotspot at night.
       float luminance=dot(light,vec3(.2126,.7152,.0722));
       vec3 moon=vec3(.31,.52,.92)*luminance/(1.+luminance);
@@ -83,6 +92,7 @@ export function atmosphere(scene, sky, daylight) {
   }`,
       fragmentShader: `
   uniform sampler2D map,daylight;
+  ${skyLight}
   uniform vec3 solar;
   uniform float day,night,opacity;
   varying vec3 direction;
@@ -94,8 +104,7 @@ export function atmosphere(scene, sky, daylight) {
    vec3 sunset=texture2D(map,uv).rgb;
    vec3 noon=texture2D(daylight,uv).rgb;
    float haze=exp(-max(0.,p.y)*8.);
-   sunset*=mix(vec3(.65,.72,.94),vec3(1.24,.68,.49),haze);
-   vec3 rgb=mix(sunset,noon*1.18,day);
+   vec3 rgb=skyLight(sunset,noon,p.y,day);
    rgb=rgb/(.94+.72*rgb);
    vec3 dark=mix(vec3(.002,.005,.016),vec3(.026,.036,.068),haze);
    rgb=mix(rgb,dark+sunset*.017,night);
@@ -139,6 +148,7 @@ export function seaBreeze(base, phase, dome) {
   const material = new T.ShaderMaterial({
     uniforms: {
       phase,
+      solar: dome.solar,
       day: dome.day,
       night: dome.night,
       opacity: dome.opacity,
@@ -147,6 +157,7 @@ export function seaBreeze(base, phase, dome) {
     depthWrite: false,
     blending: T.AdditiveBlending,
     vertexShader: `
+      uniform vec3 solar;
       uniform float phase,day,night,opacity;
       varying float strength;
       void main(){
@@ -159,7 +170,9 @@ export function seaBreeze(base, phase, dome) {
         gl_Position=projectionMatrix*eye;
         gl_PointSize=clamp((23.+11.*cos(seed))/max(.01,-eye.z),1.,5.);
         float fade=smoothstep(.8,3.,-eye.z)*(1.-smoothstep(8.,38.,-eye.z));
-        strength=opacity*fade*(.23+.21*sin(2.*t))*(1.-.56*day-.72*night);
+        vec3 ray=normalize((modelMatrix*vec4(p,1.)).xyz-cameraPosition);
+        float glint=pow(max(0.,dot(ray,solar)),8.);
+        strength=(.68+1.85*glint*(1.-night))*opacity*fade*(.23+.21*sin(2.*t))*(1.-.56*day-.72*night);
       }`,
     fragmentShader: `
       varying float strength;
