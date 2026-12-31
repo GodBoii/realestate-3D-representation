@@ -1,3 +1,13 @@
+export const commonLevels = { 0: "lobby", 15: "garden", 31: "pool" };
+export function levelLabel(building, level) {
+  if (building.id === "aurelia") {
+    if (level === 0) return "Ground lobby";
+    if (level === 15) return "Sky garden";
+    if (level === 31) return "Rooftop pool";
+  }
+  return "Floor " + level;
+}
+
 export const buildings = [
   {
     id: "aurelia",
