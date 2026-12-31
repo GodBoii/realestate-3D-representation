@@ -4,7 +4,7 @@ import { forecourts, outsideForecourt } from "./forecourts.js";
 import { propertyTour } from "./property-tour.js";
 import { floorTooltip } from "./floor-tooltip.js";
 import { podium } from "./location.js";
-import { buildings } from "./buildings.js";
+import { buildings, levelLabel } from "./buildings.js";
 import { landmarks, contextBuildings, propertyPicker } from "./landmarks.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
@@ -200,20 +200,17 @@ export async function build(root, onSelect, enter) {
   const exteriorFrame = coastalLight(render, scene, camera, sun, dome);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () =>
-    overview
-      ? new T.Vector3(104, 42, -15)
-      : property
-        ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
-        : new T.Vector3(0, plan ? 0 : 52, 0);
+    property
+      ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
+      : new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
-    if (overview)
-      return new T.Vector3(-0.08, 0.27, 1)
-        .setLength(Math.max(570, (small() ? 560 : 830) / camera.aspect))
-        .add(focus());
     if (property) {
       const distance =
-        Math.max(95, property.levels * 10.1, 87 / camera.aspect) *
-        (small() ? 1.22 : 1);
+        Math.max(
+          overview ? 107 : 95,
+          property.levels * (overview ? 9.9 : 10.1),
+          87 / camera.aspect,
+        ) * (small() ? (overview ? 1.45 : 1.22) : 1);
       const bearing = {
         folio: [0.45, 0.48, 1],
         sol: [-0.48, 0.48, 1],
@@ -229,10 +226,10 @@ export async function build(root, onSelect, enter) {
         .setLength(distance)
         .add(focus());
     }
-    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(207, 38, 32);
+    const dir = plan ? new T.Vector3(8, 32, 23) : new T.Vector3(207, 54, 76);
     const distance = plan
       ? Math.max(45, (small() ? 46 : 68) / camera.aspect)
-      : Math.max(small() ? 318 : 248, 56 / camera.aspect);
+      : Math.max(small() ? (overview ? 388 : 318) : 248, 56 / camera.aspect);
     return dir.setLength(distance).add(focus());
   }
   function size() {
@@ -285,7 +282,7 @@ export async function build(root, onSelect, enter) {
     }
     dirty = true;
   }
-  function light(v) {
+  function light(v, morning = false) {
     captureAfter = performance.now() + 280;
     clearTimeout(refreshProbe);
     refreshProbe = setTimeout(() => {
@@ -318,7 +315,11 @@ export async function build(root, onSelect, enter) {
       if (o.isMesh && o.material.lightMap)
         o.material.lightMapIntensity = 3.8 + night * 2 - day * 2.6;
     });
-    sun.position.set(-270 + day * 394, 44 + day * 184, 30 + day * 142);
+    sun.position.set(
+      morning ? 270 - day * 146 : -270 + day * 394,
+      44 + day * 184,
+      30 + day * 142,
+    );
     dome.solar.value.copy(sun.position).normalize();
     if (plan) sun.position.set(-52 + day * 85, 78 + day * 46, 64);
     sun.position.add(sun.target.position);
@@ -358,7 +359,7 @@ export async function build(root, onSelect, enter) {
     dolly = null;
   });
   function select(n, focusLevel = true) {
-    if (property && focusLevel && tween && !tween.fromPlan) {
+    if (focusLevel && tween && !tween.fromPlan && !plan) {
       tween = null;
       controls.enabled = true;
       setCamera();
@@ -495,6 +496,7 @@ export async function build(root, onSelect, enter) {
     }
   }
   function start(mode, n, holder, names, building) {
+    tooltip.hide();
     overview = mode === "home";
     property = building;
     cancelAnimationFrame(frame);
@@ -539,7 +541,7 @@ export async function build(root, onSelect, enter) {
       setCamera();
     }
     if (!wasPlan && !plan) {
-      if (overview) camera.position.copy(eye()).add(new T.Vector3(-17, 9, -5));
+      if (overview) camera.position.copy(eye());
       else if (property)
         camera.position.copy(eye()).add(new T.Vector3(-30, 16, 8));
       else camera.position.set(-63, 93, 250);
@@ -551,12 +553,13 @@ export async function build(root, onSelect, enter) {
       start: performance.now(),
       eye: camera.position.clone(),
       target: controls.target.clone(),
-      duration: plan && wasPlan ? 1 : plan || wasPlan ? 1900 : 1480,
+      duration:
+        overview || (plan && wasPlan) ? 1 : plan || wasPlan ? 1900 : 1480,
     };
     animate(performance.now());
   }
   function hit(e) {
-    if (!active || plan || tween || dolly) return;
+    if (!active || plan || tween?.fromPlan) return;
     ray.setFromCamera(
       {
         x: (2 * e.clientX) / innerWidth - 1,
@@ -581,10 +584,8 @@ export async function build(root, onSelect, enter) {
     tooltip.show(
       e.clientX,
       e.clientY,
-      target.building.name +
-        " · " +
-        (target.level ? "Floor " + target.level : "Lobby"),
-      overview,
+      target.building.name + " · " + levelLabel(target.building, target.level),
+      true,
     );
   };
   canvas.onclick = (e) => {
@@ -596,9 +597,7 @@ export async function build(root, onSelect, enter) {
       return;
     const target = hit(e);
     if (!target) return;
-    if (overview) onSelect(target.level, target.building);
-    else if (!property && target.level && target.level !== 15)
-      onSelect(target.level);
+    onSelect(target.level, target.building);
   };
   function balconyWater(now) {
     if (reduce.matches) return;
