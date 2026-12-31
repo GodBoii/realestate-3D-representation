@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // Follow the mattress edge with a continuous woven cover and rounded overhang.
 function cover() {
-  const g = new T.PlaneGeometry(1, 1, 140, 52);
+  const g = new T.PlaneGeometry(1, 1, 140, 90);
   const { position: p, uv } = g.attributes;
   for (let i = 0; i < p.count; i++) {
     const u = uv.getX(i),
@@ -17,16 +17,19 @@ function cover() {
       0.018 * Math.sin(17 * s + v * 3) +
       0.011 * Math.sin(32 * s - v * 4) +
       0.005 * Math.sin(69 * s + v * 8);
+    // Raised quilt channels continue around the bend onto the side falls.
+    const channel = Math.sin(v * Math.PI * 9);
+    const loft = 0.035 * Math.pow(channel * channel, 0.38);
     const x =
       Math.sign(s) *
-      (Math.min(1.53, Math.abs(s)) + 0.208 * Math.sin(a) + fold * Math.sin(a));
+      (Math.min(1.53, Math.abs(s)) + (0.208 + loft + fold) * Math.sin(a));
     const y =
       0.98 -
       0.14 * (1 - Math.cos(a)) -
       Math.max(0, drop - 0.22) +
-      fold * Math.cos(a) +
+      (fold * 0.54 + loft) * Math.cos(a) +
       0.012 * Math.cos(v * 11 + s * 2);
-    p.setXYZ(i, x, y, 1.52 - v * 1.04 + 0.036 * Math.sin(6 * s + v));
+    p.setXYZ(i, x, y, 1.52 - v * 1.04 + 0.014 * Math.sin(6 * s + v));
     uv.setXY(i, u * 5.3, v * 1.4);
   }
   g.computeVertexNormals();
@@ -52,7 +55,7 @@ export function detailing(group, textures) {
   bronze.metalness = 0.78;
   const strip = new T.MeshBasicMaterial({ color: 0xffdb9e });
   const shade = material(0xffebc7, "linen");
-  shade.emissive.set(0xffc27e).multiplyScalar(0.68);
+  shade.emissive.set(0xffc27e).multiplyScalar(1.55);
   function add(m, g, x, y, z) {
     g.translate(x, y, z);
     if (!batches.has(m)) batches.set(m, []);
@@ -95,6 +98,8 @@ export function detailing(group, textures) {
         z - 1,
       );
       disc(bronze, end, 1.408, z - 1, 0.157, 0.018);
+      disc(bronze, end, 1.119, z - 1, 0.22, 0.01);
+      disc(strip, end, 1.112, z - 1, 0.212, 0.006);
       panel(oak, end, 0.31, z - 0.566, 0.78, 0.54, 0.04, 0.015);
       panel(bronze, end, 0.45, z - 0.539, 0.22, 0.014, 0.027);
       for (let j = 0; j < 3; j++) {
