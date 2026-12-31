@@ -113,6 +113,11 @@ export function propertyTour(renderer, city, sky, textures) {
       .lerp(new T.Color(0xddeeff), d)
       .lerp(new T.Color(0x98baff), n);
     lights.sky.intensity = 1.55 + 0.76 * d - 1.21 * n;
+    if (!outdoor) {
+      // Limit uniform sky fill so daylight reads strongest at the glazing.
+      scene.environmentIntensity *= 0.82 - 0.22 * d + 0.18 * n;
+      lights.sky.intensity *= 0.72 - 0.24 * d + 0.28 * n;
+    }
     lights.sun.shadow.radius =
       ((0.042 - 0.021 * d + 0.01 * n) * lights.sun.shadow.mapSize.x) / 30;
     lights.sun.intensity = (outdoor ? 2.18 : 1.48) + d * 1.18 - n * 1.32;
