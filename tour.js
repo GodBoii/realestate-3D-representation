@@ -225,7 +225,9 @@ export function interior(renderer, home, sky, exterior, textures) {
   function look(index, animate) {
     cancelAnimationFrame(frame);
     const [x, y, z, a] = shared?.view ?? rooms[index];
-    const targetPitch = index === 3 ? -0.09 : shared?.water ? -0.2 : -0.14;
+    const bedroom = !shared && [1, 4, 5].includes(index);
+    const targetPitch =
+      index === 3 ? -0.09 : shared?.water || bedroom ? -0.2 : -0.14;
     const path = animate ? route(cam.position, index) : null;
     way = index;
     if (!path) {
