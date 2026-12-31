@@ -65,10 +65,14 @@ try {
     ["canopy", 18],
     ["meridian", 36],
     ["haven", 25],
+    ["indigo", 16],
+    ["lotus", 6],
+    ["sol", 12],
+    ["folio", 5],
     ["aurelia", 30],
   ]) {
     await click("buildings");
-    assert.equal(await page.locator(".directory > div").count(), 6);
+    assert.equal(await page.locator(".directory > div").count(), 10);
     if (id !== "aurelia") {
       await click("suite-" + id);
       await page
@@ -166,7 +170,7 @@ try {
   await page.waitForSelector(".site");
   await page.waitForTimeout(2400);
   await snap("map");
-  assert.equal(await page.locator(".site:visible").count(), 6);
+  assert.equal(await page.locator(".site:visible").count(), 10);
   const aurelia = page.locator('[data-building="aurelia"]');
   const marker = await aurelia.boundingBox();
   await page.mouse.move(marker.x + marker.width / 2, marker.y - 45);
