@@ -5,7 +5,7 @@ import { gatewayCenter } from "./gateway.js";
 import { landmarks } from "./sea-link.js";
 import { imagery, streets, streetNames, finishWalls } from "./streets.js";
 import { Protocol } from "pmtiles";
-import { buildings } from "./buildings.js";
+import { buildings, levelLabel } from "./buildings.js";
 import {
   MercatorCoordinate,
   Map,
@@ -329,9 +329,7 @@ export function build(container, open, toast) {
       e.point.x,
       e.point.y,
       hit
-        ? hit.building.name +
-            " · " +
-            (hit.level ? "Floor " + hit.level : "Lobby")
+        ? hit.building.name + " · " + levelLabel(hit.building, hit.level)
         : (block.properties.mapped ? "Mapped height" : "Estimated height") +
             " · " +
             block.properties.h +
@@ -349,7 +347,7 @@ export function build(container, open, toast) {
   });
   map.on("click", (e) => {
     const hit = models?.pick(e.point);
-    if (hit) return open(hit.building);
+    if (hit) return open(hit.building, hit.level);
     if (
       map.getLayer("concept") &&
       map.queryRenderedFeatures(e.point, { layers: ["concept"] }).length
