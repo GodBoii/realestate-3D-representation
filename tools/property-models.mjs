@@ -64,22 +64,25 @@ function saveMesh(name, group, fit) {
       // replaced by Cycles reflections and actual area-light visibility.
       const vertical = o.isReflector && Math.abs(o.rotation.x) < 0.01;
       if (m.isShaderMaterial && m !== fit?.water && !vertical) return;
-      const kind = vertical
-        ? "mirror"
-        : m === fit?.water || m.color?.getHex() === 0x23bfc9
-          ? "water"
-          : m.transparent
-            ? "glass"
-            : glow.has(m) || m === fit?.glow
-              ? "lamp"
-              : m.vertexColors
-                ? "foliage"
-                : m.map?.name ||
-                  (m.metalness > 0.6
-                    ? "brass"
-                    : m.metalness > 0.4
-                      ? "facade"
-                      : "ceramic");
+      const kind =
+        m.name === "Glaze"
+          ? "glaze"
+          : vertical
+            ? "mirror"
+            : m === fit?.water || m.color?.getHex() === 0x23bfc9
+              ? "water"
+              : m.transparent
+                ? "glass"
+                : glow.has(m) || m === fit?.glow
+                  ? "lamp"
+                  : m.vertexColors
+                    ? "foliage"
+                    : m.map?.name ||
+                      (m.metalness > 0.6
+                        ? "brass"
+                        : m.metalness > 0.4
+                          ? "facade"
+                          : "ceramic");
       const attrs = g.attributes;
       if (!attrs.position.count) return;
       const transforms = [];
@@ -132,7 +135,17 @@ const plots = [];
 for (const b of buildings.slice(1)) {
   const levels = [
     1,
-    { pearl: 14, saffron: 4, canopy: 12, meridian: 34, haven: 12 }[b.id],
+    {
+      indigo: 10,
+      lotus: 3,
+      sol: 8,
+      folio: 2,
+      pearl: 14,
+      saffron: 4,
+      canopy: 12,
+      meridian: 34,
+      haven: 12,
+    }[b.id],
     ...Object.keys(specials[b.id])
       .map(Number)
       .filter((n) => n !== 1),
