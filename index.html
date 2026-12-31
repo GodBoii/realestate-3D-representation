@@ -54,14 +54,14 @@
         ><input
           type="range"
           min="0"
-          max="100"
-          value="60"
+          max="1439"
+          value="720"
           aria-label="Time of day"
         /><button aria-label="Night" data-go="night">
           <i data-lucide="moon"></i></button
-        ><button id="clock" data-go="sunset" title="Reset to sunset">
-          6:30 PM
-        </button>
+        ><button data-go="sunset" aria-label="Sunset">
+          <i data-lucide="sunset"></i></button
+        ><button id="clock" data-go="live" title="Local time">--:--</button>
       </div>
       <div class="tools">
         <button
