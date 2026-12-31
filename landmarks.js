@@ -19,6 +19,44 @@ export function offSite([, , [ring]]) {
   );
 }
 
+// Rooftop rooms can sit outside the plot even when their supporting
+// building straddles it. Follow coincident storeys upwards, including
+// stepped roofs, without removing neighbouring ground-level buildings.
+export function contextBuildings(features) {
+  const removed = new Set(features.filter((feature) => !offSite(feature)));
+  const supports = new Map();
+  function record([, top, [ring]]) {
+    if (!supports.has(top)) supports.set(top, []);
+    supports.get(top).push(ring);
+  }
+  for (const feature of removed) record(feature);
+  const upper = features
+    .filter(([base]) => base > 0)
+    .sort((a, b) => a[0] - b[0]);
+  for (const feature of upper) {
+    const [base, , [ring]] = feature;
+    if (removed.has(feature) || !supports.has(base)) continue;
+    const vertices = ring.slice(1);
+    const x = vertices.reduce((s, p) => s + p[0], 0) / vertices.length;
+    const z = vertices.reduce((s, p) => s + p[1], 0) / vertices.length;
+    const supportedByRemoved = supports.get(base).some((poly) => {
+      let inside = false;
+      for (let i = 1; i < poly.length; i++) {
+        const [a, b] = poly[i - 1],
+          [u, v] = poly[i];
+        if (v > z !== b > z && x < a + ((u - a) * (z - b)) / (v - b))
+          inside = !inside;
+      }
+      return inside;
+    });
+    if (supportedByRemoved) {
+      removed.add(feature);
+      record(feature);
+    }
+  }
+  return features.filter((feature) => !removed.has(feature));
+}
+
 export function landmarks(base, glow, textures) {
   const box = new T.BoxGeometry(),
     oval = new T.CylinderGeometry(0.5, 0.5, 1, 48),
