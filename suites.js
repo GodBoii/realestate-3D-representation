@@ -1,3 +1,4 @@
+import { retail } from "./retail.js";
 import { podium } from "./location.js";
 import { details } from "./room-details.js";
 import { floorFinish, contactLayer } from "./finishes.js";
@@ -7,6 +8,10 @@ import * as T from "three";
 import { workshop } from "./joinery.js";
 
 export const specials = {
+  indigo: { 1: "Art lobby", 16: "Sunset bar" },
+  sol: { 1: "Palm lounge", 12: "Roof garden" },
+  lotus: { 1: "Pottery market", 6: "Garden café" },
+  folio: { 1: "Bookshop", 5: "Reading café" },
   pearl: { 1: "Reception", 21: "Infinity pool" },
   saffron: { 1: "Courtyard restaurant", 7: "Sunset bar" },
   canopy: { 1: "Garden lobby", 18: "Roof garden" },
@@ -14,6 +19,10 @@ export const specials = {
   haven: { 1: "Tea house", 18: "Skybridge", 19: "Sky spa" },
 };
 export const featured = {
+  folio: 2,
+  sol: 1,
+  lotus: 3,
+  indigo: 10,
   pearl: 21,
   saffron: 1,
   canopy: 12,
@@ -257,6 +266,8 @@ export function fitOut(b, level, textures, sky) {
     room("Glass bridge", -3.7, 0, 8, 0);
     room("Tea lounge", 9.75, 0.9, 8, -3);
     room("Private dining", 5.3, 1.4, 8, 3);
+  } else if (id === "lotus" || id === "folio") {
+    retail(kit, id, level, open, room);
   } else if (open) {
     const w = X * 0.58;
     if (outdoor && id === "canopy") {
@@ -267,6 +278,15 @@ export function fitOut(b, level, textures, sky) {
       for (let i = -7; i <= 7; i += 0.35)
         box(wood, i, 3.36, -1, 0.13, 0.18, 5, 0, 0, true);
     } else screen(0, -5.72, width - 0.6);
+    if (id === "sol" && level === 1) {
+      for (const side of [-1, 1]) {
+        const x = side * 3.32;
+        block(x, -4.64, 0.85, 0.85);
+        round(stone, x, 0.36, -4.64, 0.44, 0.72, 0.32);
+        round(wood, x, 1.42, -4.64, 0.085, 2, 0.14);
+        shrubs.palm(x, 2.38, -4.64);
+      }
+    }
     counter(0, -3.54, Math.min(4, X * 0.74));
     if (id === "haven") dining(-2.64, 2.4);
     else lounge(-w, -2.8);
@@ -346,6 +366,16 @@ export function fitOut(b, level, textures, sky) {
     bed(k * 5.54, -4.13);
     tub(k * 6.55, 1.83);
     lounge(-k * 4.7, -4.25);
+    if (id === "indigo") {
+      for (let j = 0; j < 7; j++) {
+        const x = 7.1 + 0.43 * Math.cos(j * 2.4),
+          z = -3.4 + 0.43 * Math.sin(j * 2.4),
+          y = 2.1 + 0.14 * j;
+        round(gold, x, (3.3 + y) / 2, z, 0.01, 3.3 - y);
+        round(glow, x, y, z, 0.13, 0.22, 0.09);
+      }
+      light(7, -3.4, 2, true);
+    }
     dining(-k * 5.66, 2.81);
     counter(-k * 0.42, -4.85, 3.3);
     if (id === "saffron") {
@@ -370,7 +400,8 @@ export function fitOut(b, level, textures, sky) {
     room("Bath", k * 4.98, 4.7, k * 6.5, 1.8);
     room("Breakfast room", -k * 2.63, 4.3, -k * 5.66, 2.81);
   }
-  details(kit, id, level, X, outdoor, bridge);
+  if (id !== "lotus" && id !== "folio")
+    details(kit, id, level, X, outdoor, bridge);
   kit.finish();
   // The outside camera and the Cycles floor must face the same skyline.
   const turn = id === "pearl" ? Math.PI / 2 : id === "meridian" ? -2.35 : 0;
