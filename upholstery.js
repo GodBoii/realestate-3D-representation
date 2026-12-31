@@ -27,7 +27,7 @@ function cushion(w, h, d, seed) {
 // Both fabrics follow the same mattress and fold field. The duvet turns
 // around the foot as well as the sides. Roll each hem back into the fabric.
 function throwBlanket(runner) {
-  const segments = runner ? 44 : 90;
+  const segments = runner ? 74 : 90;
   const g = new T.PlaneGeometry(1, 1, 128, segments);
   const { position: p, uv } = g.attributes;
   const radius = runner ? 0.143 : 0.119,
@@ -57,12 +57,25 @@ function throwBlanket(runner) {
     const edge = Math.min(1, side * 8);
     const corner = Math.min(1, foot * 9) * edge;
     const drop = Math.hypot(side, foot);
+    const stitch = Math.sin(t * Math.PI * 8);
+    const loft = runner ? 0.023 + 0.021 * Math.pow(stitch * stitch, 0.4) : 0;
+    const gather =
+      foot *
+      (0.047 * Math.sin(27 * s + foot * 6) + 0.031 * Math.sin(13 * s - 3));
     p.setXYZ(
       i,
       Math.sign(s) *
-        (Math.min(Math.abs(s), 0.983) + dx + edge * ripple + corner * 0.039),
-      0.568 + lift + (runner ? 0.018 : 0) - drop - (hem ? 0.017 : 0),
-      Math.min(z, 1.043) + dz + 0.009 * Math.sin(s * 11 + z) + corner * 0.047,
+        (Math.min(Math.abs(s), 0.983) +
+          dx +
+          edge * (ripple + loft) +
+          corner * 0.039),
+      0.568 + lift + loft * (1 - edge) - drop - (hem ? 0.017 : 0),
+      Math.min(z, 1.043) +
+        dz +
+        gather +
+        0.022 * Math.min(1, foot * 9) +
+        0.009 * Math.sin(s * 11 + z) +
+        corner * 0.047,
     );
     uv.setXY(i, s * 1.7, z * 1.7);
   }
@@ -71,6 +84,7 @@ function throwBlanket(runner) {
 }
 
 export function upholstery({
+  scene,
   id,
   part,
   box,
@@ -225,13 +239,26 @@ export function upholstery({
     const low = id === "haven" ? 0.15 : 0.27;
     block(x, z, 2.5, 2.38);
     carpet(x, z + 0.4, 4.35, 3.25);
-    box(wood, x, low / 2, z, 2.5, low, 2.38, 0.045);
+    box(dark, x, 0.05, z, 2.31, 0.1, 2.2, 0.025);
+    box(wood, x, low / 2 + 0.042, z, 2.5, low - 0.084, 2.38, 0.025);
+    box(gold, x, 0.084, z, 2.49, 0.009, 2.375, 0.004);
+    // Diffuse ceiling return above the foot of the bed.
+    const bounce = new T.RectAreaLight(0xffe2bd, 1, 3.6, 2.1);
+    bounce.position.set(x, 3.19, z + 1.72);
+    bounce.rotation.x = -Math.PI / 2;
+    bounce.userData.power = 0.14;
+    scene.add(bounce);
+    const cove = new T.RectAreaLight(0xffc689, 1, 4.08, 0.09);
+    cove.position.set(x, 1.435, z - 1.18);
+    cove.rotation.x = Math.PI / 4;
+    cove.userData.power = 0.8;
+    scene.add(cove);
     box(wood, x, 0.71, z - 1.18, 4.2, 1.42, 0.15, 0.03);
     box(glow, x, 1.42, z - 1.18, 4.14, 0.017, 0.075);
     for (let i = -4; i <= 4; i++)
       box(accent, x + i * 0.267, 0.8, z - 1.069, 0.262, 1.05, 0.126, 0.04);
     box(linen, x, low + 0.21, z, 2.15, 0.42, 2.19, 0.11);
-    box(linen, x, low + 0.448, z + 0.36, 2.19, 0.24, 1.59, 0.112);
+    box(linen, x, low + 0.438, z + 0.35, 2.16, 0.23, 1.56, 0.112);
     part(duvet, throwBlanket(false), x, low, z);
     box(linen, x, low + 0.61, z - 0.26, 2.225, 0.123, 0.29, 0.055);
     part(cover, throwBlanket(true), x, low, z);
@@ -278,7 +305,15 @@ export function upholstery({
       box(wood, a, 0.555, z - 0.81, 0.725, 0.045, 0.645, 0.012);
       round(gold, a, 0.61, z - 0.81, 0.143, 0.06);
       round(dark, a, 0.746, z - 0.81, 0.076, 0.24, 0.102);
-      round(glow, a, 1.013, z - 0.81, 0.153, 0.326, 0.212);
+      const shade = new T.CylinderGeometry(0.153, 0.212, 0.326, 128, 1, true);
+      const p = shade.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const scale =
+          1 + 0.023 * Math.cos(shade.attributes.uv.getX(i) * Math.PI * 128);
+        p.setXYZ(i, p.getX(i) * scale, p.getY(i), p.getZ(i) * scale);
+      }
+      shade.computeVertexNormals();
+      part(glow, shade, a, 1.013, z - 0.81);
       for (const side of [-1, 1])
         round(
           gold,
