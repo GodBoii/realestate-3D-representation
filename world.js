@@ -131,7 +131,12 @@ export async function build(root, onSelect, enter) {
     sun.position.sub(sun.target.position);
     sun.target.position.set(site?.x ?? 0, inside ? 0 : 36, site?.z ?? 0);
     sun.position.add(sun.target.position);
-    const radius = inside ? 17 : 148;
+    // Keep enough depth for neighbouring casters while resolving small arcade reveals.
+    const radius = inside
+      ? 17
+      : site
+        ? Math.min(148, 64 + site.levels * 2.4)
+        : 148;
     Object.assign(sun.shadow.camera, {
       left: -radius,
       right: radius,
@@ -196,20 +201,24 @@ export async function build(root, onSelect, enter) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const focus = () =>
     overview
-      ? new T.Vector3(55, 42, -30)
+      ? new T.Vector3(104, 42, -15)
       : property
         ? new T.Vector3(property.x, property.levels * 2 - 7, property.z)
         : new T.Vector3(0, plan ? 0 : 52, 0);
   function eye() {
     if (overview)
       return new T.Vector3(-0.08, 0.27, 1)
-        .setLength(Math.max(470, (small() ? 446 : 722) / camera.aspect))
+        .setLength(Math.max(570, (small() ? 560 : 830) / camera.aspect))
         .add(focus());
     if (property) {
       const distance =
         Math.max(95, property.levels * 10.1, 87 / camera.aspect) *
         (small() ? 1.22 : 1);
       const bearing = {
+        folio: [0.45, 0.48, 1],
+        sol: [-0.48, 0.48, 1],
+        lotus: [0.21, 0.76, 1],
+        indigo: [-1, 0.35, 0.44],
         pearl: [-1, 0.52, -0.36],
         saffron: [-0.46, 0.64, 1],
         canopy: [-1, 0.42, 0.26],
@@ -314,7 +323,10 @@ export async function build(root, onSelect, enter) {
     if (plan) sun.position.set(-52 + day * 85, 78 + day * 46, 64);
     sun.position.add(sun.target.position);
     // Keep the filter width in world units as the shadow camera changes scale.
-    const penumbra = plan ? 0.05 : 0.46 - 0.25 * day + 0.09 * night;
+    const penumbra = plan
+      ? 0.05
+      : (0.46 - 0.25 * day + 0.09 * night) *
+        Math.min(1, sun.shadow.camera.right / 115);
     sun.shadow.radius =
       (penumbra * sun.shadow.mapSize.x) / (2 * sun.shadow.camera.right);
     sun.shadow.normalBias = plan ? 0.012 : 0.058;
