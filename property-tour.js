@@ -1,3 +1,4 @@
+import { drawRoom } from "./room-light.js";
 import { windowLight } from "./window-light.js";
 import * as T from "three";
 import { entrance } from "./entrance.js";
@@ -250,7 +251,8 @@ export function propertyTour(renderer, city, sky, textures) {
     try {
       renderer.clearDepth();
       renderer.shadowMap.needsUpdate = lights.sun.shadow.needsUpdate;
-      renderer.render(fit.scene, cam);
+      if (fit.outdoor) renderer.render(fit.scene, cam);
+      else drawRoom(renderer, fit.scene, cam);
       if (opening !== null) {
         const t = Math.min(1, (now - opening) / 1380);
         door(renderer, aspect, level, t);
