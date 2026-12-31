@@ -156,6 +156,18 @@ def material(spec, interior):
         link(leaf.outputs[0], mix.inputs[2])
         tree.nodes["Material Output"].location = (555, 150)
         link(mix.outputs[0], tree.nodes["Material Output"].inputs[0])
+    elif kind == "glaze":
+        # Thin translucent slip under a polished vitreous coat.
+        inp["Subsurface Weight"].default_value = 0.12
+        inp["Subsurface Scale"].default_value = 0.0016
+        inp["Coat Weight"].default_value = 0.62
+        inp["Coat Roughness"].default_value = 0.095
+        speckle = noise(92, 0.00032)
+        tint = node("MapRange", -510, 230)
+        tint.inputs["To Min"].default_value = 0.47
+        tint.inputs["To Max"].default_value = 1.35
+        link(speckle, tint.inputs[0])
+        link(multiply(color, tint.outputs[0], -240, 310), inp["Base Color"])
     elif kind == "glass":
         # Thin windows preserve the skyline through successive partitions.
         inp["Roughness"].default_value = 0.065
