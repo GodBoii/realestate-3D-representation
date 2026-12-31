@@ -1,3 +1,4 @@
+import { district } from "./district.js";
 import { crown, leafMaterial } from "./street-planting.js";
 import * as T from "three";
 import { buildings } from "./buildings.js";
@@ -191,6 +192,41 @@ export function landmarks(base, glow, textures) {
         part(light, side * 2.14, 2, 12.94, 0.038, 2.96, 0.14);
       }
       for (let j = -15; j <= 15; j += 3) part(stone, j, 2, 11.4, 0.42, 4, 0.48);
+    }
+    function assemble() {
+      const group = new T.Group();
+      group.name = id;
+      group.position.set(x, -podium, z);
+      base.add(group);
+      for (const [geometry, materials] of batches)
+        for (const [material, matrices] of materials) {
+          const mesh = new T.InstancedMesh(geometry, material, matrices.length);
+          matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+          mesh.castShadow = !material.transparent;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        }
+    }
+    if (["indigo", "sol", "lotus", "folio"].includes(id)) {
+      district(id, levels, {
+        part,
+        wing,
+        garden,
+        box,
+        oval,
+        rail,
+        arch,
+        glass,
+        stone,
+        bronze,
+        oak,
+        blue,
+        clay,
+        light,
+        railing,
+      });
+      assemble();
+      continue;
     }
     for (let n = 0; n < levels; n++) {
       const y = 4 * n;
@@ -413,18 +449,7 @@ export function landmarks(base, glow, textures) {
         }
       }
     }
-    const group = new T.Group();
-    group.name = id;
-    group.position.set(x, -podium, z);
-    base.add(group);
-    for (const [geometry, materials] of batches)
-      for (const [material, matrices] of materials) {
-        const mesh = new T.InstancedMesh(geometry, material, matrices.length);
-        matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-        mesh.castShadow = !material.transparent;
-        mesh.receiveShadow = true;
-        group.add(mesh);
-      }
+    assemble();
   }
 }
 
