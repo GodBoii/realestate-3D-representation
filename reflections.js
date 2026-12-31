@@ -73,7 +73,10 @@ export function reflection(
             vec2 dx=dFdx(base),dy=dFdy(base);
             wear=textureGrad(finishMap,base+offsetUV,dx,dy).g;
             vec2 tilt=textureGrad(grainMap,base+offsetUV,dx,dy).rg*2.-1.;
-            p+=tilt*.004;
+            wear=clamp(wear+.24*polish,0.,1.);
+            // Rotate surface perturbations with the eye during an orbit.
+            vec2 slopeXZ=tilt*.32+bevel;
+            p+=(mat3(viewMatrix)*vec3(slopeXZ.x,0.,slopeXZ.y)).xy*.0125;
             coverage=(1.-joint)*mix(1.18,.52,wear);
           #endif
           #ifdef WATER
@@ -89,7 +92,10 @@ export function reflection(
             // Rough stone spreads reflected light farther with distance.
             float spread=mix(.5,3.1,smoothstep(.5,10.,length(cameraPosition-point)))*(.53+wear*1.35);
             vec2 d=spread/vec2(textureSize(tDiffuse,0));
-            light=light*.32+.17*(texture2D(tDiffuse,p+d)+texture2D(tDiffuse,p-d)+texture2D(tDiffuse,p+vec2(d.x,-d.y))+texture2D(tDiffuse,p+vec2(-d.x,d.y)));
+            vec2 u=vec2(d.x,0.),v=vec2(0.,d.y);
+            vec4 axial=texture2D(tDiffuse,p+u)+texture2D(tDiffuse,p-u)+texture2D(tDiffuse,p+v)+texture2D(tDiffuse,p-v);
+            vec4 diagonal=texture2D(tDiffuse,p+d)+texture2D(tDiffuse,p-d)+texture2D(tDiffuse,p+u-v)+texture2D(tDiffuse,p-u+v);
+            light=(4.*light+2.*axial+diagonal)/16.;
           #endif
           float strength=.9;
           #ifdef POLISHED
