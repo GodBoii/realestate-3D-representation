@@ -17,7 +17,7 @@ import { buildingDetails } from "./city-detail.js";
 
 import {
   landmarks as properties,
-  offSite,
+  contextBuildings,
   propertyPicker,
 } from "./landmarks.js";
 import { gateway, gatewayCenter } from "./gateway.js";
@@ -134,7 +134,7 @@ export function landmarks(map) {
         })
         .then(({ buildings }) => {
           if (removed) return;
-          district.add(buildingDetails(buildings.filter(offSite)));
+          district.add(buildingDetails(contextBuildings(buildings)));
           map.triggerRepaint();
         })
         .catch((err) => console.warn("Building details unavailable", err));
