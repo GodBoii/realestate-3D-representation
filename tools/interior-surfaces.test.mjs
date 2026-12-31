@@ -53,6 +53,8 @@ test("Floor finish and planar reflection share the tile, normal and roughness sa
   for (const [id, kind] of [
     ["canopy", "oak"],
     ["pearl", "stone"],
+    ["lotus", "stone"],
+    ["folio", "stone"],
   ]) {
     const maps = {
       map: new Texture(),
@@ -74,6 +76,13 @@ test("Floor finish and planar reflection share the tile, normal and roughness sa
     );
     const shader = { ...ShaderLib.standard };
     floor.material.onBeforeCompile(shader);
+    assert.match(
+      shader.fragmentShader,
+      /mapN.xy = mapN.xy \* normalScale \+ bevel/,
+    );
+    assert.match(shader.fragmentShader, /roughnessFactor\+\.13\*polish/);
+    assert.match(plane.material.fragmentShader, /tilt\*\.32\+bevel/);
+    assert.match(plane.material.fragmentShader, /wear\+\.24\*polish/);
     for (const name of Object.keys(maps)) {
       assert.match(
         shader.fragmentShader,
