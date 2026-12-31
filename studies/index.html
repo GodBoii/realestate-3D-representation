@@ -75,7 +75,8 @@
         letter-spacing: 0.22em;
       }
       nav {
-        gap: clamp(20px, 3vw, 64px);
+        gap: clamp(14px, 1.7vw, 32px);
+        flex-wrap: wrap;
         white-space: nowrap;
       }
       nav a {
@@ -165,6 +166,9 @@
         margin: 26px 0 32px;
         align-items: stretch;
         flex-wrap: wrap;
+      }
+      .views:empty {
+        display: none;
       }
       .views button {
         flex: 1;
@@ -455,6 +459,28 @@
             ["tatami", "Tatami suite", 12],
           ],
         ],
+        [
+          "indigo",
+          "Indigo Hotel",
+          16,
+          "Art hotel",
+          [["salon", "Guest salon", 10]],
+        ],
+        [
+          "lotus",
+          "Lotus Galleria",
+          6,
+          "Design mall",
+          [["ceramics", "Ceramics hall", 3]],
+        ],
+        ["sol", "Sol House", 12, "Garden hotel", [["palm", "Palm lounge", 1]]],
+        [
+          "folio",
+          "Folio Arcade",
+          5,
+          "Book mall",
+          [["reading", "Reading gallery", 2]],
+        ],
       ];
       const $ = (s) => document.querySelector(s);
       const dialog = $("dialog");
@@ -484,7 +510,9 @@
         $(".eyebrow").textContent =
           "0" +
           (catalogue.indexOf(property) + 1) +
-          " / 05   " +
+          " / " +
+          String(catalogue.length).padStart(2, "0") +
+          "   " +
           String.fromCharCode(183) +
           "   " +
           type;
@@ -496,7 +524,7 @@
         }
         showImage($("#exterior"), ["exterior", "Exterior"]);
         $(".views").replaceChildren(
-          ...views.map((view, i) => {
+          ...(views.length > 1 ? views : []).map((view, i) => {
             const button = document.createElement("button"),
               thumb = document.createElement("img");
             showImage(thumb, view);
