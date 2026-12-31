@@ -128,6 +128,7 @@ export function workshop(id, textures) {
     for (const y of [0.12, h - 0.12]) box(wood, x, y, z, w, 0.06, 0.09);
   }
   const { sofa, bed } = upholstery({
+    scene,
     id,
     part,
     box,
@@ -148,9 +149,88 @@ export function workshop(id, textures) {
     sofa(x, z);
     block(x, z + 1.52, 1.2, 0.85);
     round(wood, x, 0.23, z + 1.52, 0.32, 0.42);
-    round(stone, x, 0.46, z + 1.52, 0.66, 0.075);
-    box(dark, x - 0.18, 0.53, z + 1.46, 0.37, 0.065, 0.25, 0, 0.3);
-    round(gold, x + 0.25, 0.6, z + 1.5, 0.07, 0.22, 0.11);
+    round(gold, x, 0.422, z + 1.52, 0.646, 0.012);
+    round(stone, x, 0.46, z + 1.52, 0.66, 0.064);
+    round(stone, x, 0.496, z + 1.52, 0.651, 0.008, 0.66);
+    for (const [y, angle, binding] of [
+      [0.502, 0.3, dark],
+      [0.549, 0.13, accent],
+    ]) {
+      for (const h of [0, 0.043])
+        box(
+          binding,
+          x - 0.18,
+          y + h,
+          z + 1.46,
+          0.37,
+          0.004,
+          0.25,
+          0.002,
+          angle,
+        );
+      box(
+        linen,
+        x - 0.18,
+        y + 0.021,
+        z + 1.46,
+        0.363,
+        0.039,
+        0.24,
+        0.002,
+        angle,
+      );
+    }
+    // A thrown ceramic vase with a narrow lip and a spray of dried stems.
+    const profile = [
+      [0, 0],
+      [0.07, 0],
+      [0.085, 0.013],
+      [0.112, 0.095],
+      [0.104, 0.138],
+      [0.043, 0.194],
+      [0.035, 0.235],
+      [0.039, 0.243],
+      [0.031, 0.243],
+      [0.026, 0.231],
+      [0.031, 0.188],
+    ];
+    part(
+      stone,
+      new T.LatheGeometry(
+        profile.map(([r, h]) => new T.Vector2(r, h)),
+        40,
+      ),
+      x + 0.25,
+      0.5,
+      z + 1.5,
+    );
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        reach = 0.08 + 0.019 * i;
+      const stem = new T.QuadraticBezierCurve3(
+        new T.Vector3(0, 0.21, 0),
+        new T.Vector3(0, 0.36, 0),
+        new T.Vector3(
+          Math.cos(a) * reach,
+          0.48 + 0.125 * Math.sin(i * 4),
+          Math.sin(a) * reach,
+        ),
+      );
+      part(
+        wood,
+        new T.TubeGeometry(stem, 10, 0.002, 4),
+        x + 0.25,
+        0.5,
+        z + 1.5,
+      );
+      for (let j = 0; j < 7; j++) {
+        const v = stem.getPoint(1 - j * 0.047);
+        const bud = new T.SphereGeometry(0.014, 6, 4)
+          .scale(0.6, 1.6, 0.68)
+          .rotateZ(Math.sin(a + j * 3));
+        part(i % 3 ? rug : gold, bud, x + 0.25 + v.x, 0.5 + v.y, z + 1.5 + v.z);
+      }
+    }
     plant(x - 2, z);
     light(x + 1.69, z + 0.3, 1.76);
   }
@@ -362,6 +442,9 @@ export function workshop(id, textures) {
     box(gold, x + 0.88, 1.1, z - 0.48, 0.07, 0.065, 0.39, 0.03);
   }
   function finish() {
+    // Register indirect sources after the six local lamp slots are filled.
+    for (const source of scene.children)
+      if (source.isRectAreaLight) lamps.push(source);
     scene.add(shrubs.mesh());
     for (const [material, parts] of batches) {
       const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
