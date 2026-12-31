@@ -7,6 +7,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { planting } from "./planting.js";
 
 const palettes = {
+  folio: [0x60362b, 0x216262, 0xffefd4],
+  sol: [0xaa6238, 0x356653, 0xf5dfbb],
+  lotus: [0xb57244, 0xa4462a, 0xffebc6],
+  indigo: [0x5a382a, 0x223f86, 0xffefde],
   pearl: [0xe0b887, 0x58a4a8, 0xfff9ed],
   saffron: [0x713724, 0x963c26, 0xe49366],
   canopy: [0xa36e40, 0x74804f, 0xf2e6ce],
