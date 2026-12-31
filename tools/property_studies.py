@@ -16,6 +16,10 @@ ROOT = Path.cwd()
 OUTPUT = ROOT / "studies"
 # Local Three.js coordinates in metres. Eye, subject, focal length in mm.
 EXTERIORS = {
+    "folio": ((27, 22, 52), (0, 11, 0), 35),
+    "sol": ((-34, 43, 80), (0, 25, 0), 35),
+    "lotus": ((9, 30, 44), (0, 13, 0), 30),
+    "indigo": ((-67, 55, 29), (0, 33, 0), 29),
     "pearl": ((-117, 67, -44), (0, 42, 0), 38),
     "saffron": ((-22, 23, 63), (0, 14, 1), 34),
     "canopy": ((-101, 65, 26), (0, 36, -2), 37),
@@ -24,6 +28,10 @@ EXTERIORS = {
 }
 # Additional views complement the room cameras from the interactive plan.
 SHOTS = {
+    "indigo10": [("salon", (2.7, 1.42, 0.3), (4.7, 1, -4.2), 25)],
+    "sol1": [("palm", (-3.45, 1.51, 3.5), (-1, 1.45, -3.52), 25)],
+    "lotus3": [("ceramics", (-1.9, 1.45, 4.56), (0.85, 1.32, -2.8), 24)],
+    "folio2": [("reading", (2.2, 1.46, 4.8), (-1.6, 1.36, -3), 23)],
     "pearl1": [("reception", (-2.85, 1.49, 2.7), (0.2, 1.41, -3.55), 25)],
     "pearl14": [
         ("salon", (-2.52, 1.39, 0.71), (-4.75, 1.09, -3.65), 26),
@@ -165,6 +173,22 @@ def bounce(scene, transform, identifier):
 
 # Position, aim, watts and emitter diameter. Kept inside each partition.
 FILLS = {
+    "lotus3": [
+        ((-2, 2.96, 1.5), (0, 1, -0.8), 310, 2.8),
+        ((4, 2.9, 1), (2, 1, -3), 210, 3),
+    ],
+    "folio2": [
+        ((1, 2.96, 2), (0, 1, -0.8), 265, 3),
+        ((-5, 2.95, 1), (-5, 1, -3), 190, 2.8),
+    ],
+    "sol1": [
+        ((-2, 2.91, 1), (0, 1, -3.5), 360, 3.2),
+        ((-6, 2.85, 1), (-5, 1, -3), 235, 2.7),
+    ],
+    "indigo10": [
+        ((4, 2.91, -1), (5, 1, -4), 255, 3),
+        ((-5, 2.95, -2), (-5, 1, -4), 185, 2.6),
+    ],
     "pearl1": [((-2, 2.94, -0.6), (0, 1, -3.8), 340, 3.4)],
     "pearl14": [
         ((3.45, 2.78, -1.54), (5.5, 0.7, -4), 210, 2.4),
@@ -218,7 +242,7 @@ def build(plot, device):
     for name in ["Home", "Camera"]:
         bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
     for name in ["Worli skyline", "Street canopy", "Tree trunks"]:
-        clear_site(bpy.data.objects[name], plot, 19 if name == "Worli skyline" else 23)
+        clear_site(bpy.data.objects[name], plot, 21 if name == "Worli skyline" else 23)
     context = bpy.data.collections.new("Mumbai | shoreline and skyline")
     for o in list(exterior.objects):
         exterior.collection.objects.unlink(o)
@@ -226,6 +250,10 @@ def build(plot, device):
     exterior.collection.children.link(context)
     sun = bpy.data.objects["Sun"]
     direction = {
+        "folio": (0.73, 1, -0.55),
+        "sol": (0.73, 1, -0.55),
+        "lotus": (0.73, 1, -0.55),
+        "indigo": (0.73, 1, -0.55),
         "pearl": (1, 0.49, -0.47),
         "saffron": (0.58, 1, -0.51),
         "canopy": (0.92, 1, -0.85),
@@ -233,7 +261,7 @@ def build(plot, device):
         "haven": (0.69, 1, -0.32),
     }[key]
     sun.rotation_euler = Vector(direction).to_track_quat("-Z", "Y").to_euler()
-    daylight = key in {"canopy", "meridian"}
+    daylight = key in {"canopy", "meridian", "lotus", "sol"}
     coastal_air(exterior, daylight)
     sun.data.angle = math.radians(1.3 if daylight else 3.2)
     if daylight:
@@ -272,14 +300,16 @@ def build(plot, device):
         bounce(scene, transform, identifier)
         for room in spec["rooms"]:
             x, z, yaw = room["x"], room["z"], room["yaw"]
-            camera(
+            walk = camera(
                 scene,
                 room["name"],
                 transform @ xyz((x, 1.57, z)),
                 transform @ xyz((x - math.sin(yaw), 1.445, z - math.cos(yaw))),
                 23,
             )
-        for label, eye, target, lens in SHOTS[identifier]:
+            if identifier not in SHOTS and scene.camera is None:
+                scene.camera = walk
+        for label, eye, target, lens in SHOTS.get(identifier, []):
             cam = camera(
                 scene,
                 "Study | " + label,
