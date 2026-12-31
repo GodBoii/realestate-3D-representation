@@ -13,7 +13,13 @@ export function courses(planks) {
  vec2 gap=abs(fract(course)-.5);
  vec2 groove=vec2(${planks ? ".0009,.006" : ".0018,.0018"});
  vec2 line=smoothstep(.5-groove-aa,.5-groove+aa,gap)*min(vec2(1.),groove/aa*2.);
- float joint=max(line.x,line.y);`;
+ float joint=max(line.x,line.y);
+ // Smooth value noise in metres, independent of scanned tile offsets.
+ vec2 patchUV=floorXZ*vec2(${planks ? ".62,2.4" : "1.31,1.31"});
+ vec2 lattice=floor(patchUV), blendUV=smoothstep(vec2(0.),vec2(1.),fract(patchUV));
+ vec4 corners=fract(sin(dot(lattice,vec2(17.2,51.7))+vec4(0.,17.2,51.7,68.9))*1314.7);
+ float polish=mix(mix(corners.x,corners.y,blendUV.x),mix(corners.z,corners.w,blendUV.x),blendUV.y)-.5;
+ vec2 bevel=sign(fract(course)-.5)*line*(1.-line)*.84;`;
 }
 
 // Keep the grain and joints in architectural units regardless of mesh batching.
@@ -45,9 +51,14 @@ export function floorFinish(material, planks) {
       const sample = `textureGrad(${map},${uv}+offsetUV,dFdx(${uv}),dFdy(${uv}))`;
       shader.fragmentShader = shader.fragmentShader.replace(
         `#include <${chunk}>`,
-        T.ShaderChunk[chunk].replaceAll(`texture2D( ${map}, ${uv} )`, sample) +
+        T.ShaderChunk[chunk]
+          .replace(
+            "mapN.xy *= normalScale;",
+            "mapN.xy = mapN.xy * normalScale + bevel;",
+          )
+          .replaceAll(`texture2D( ${map}, ${uv} )`, sample) +
           (map === "roughnessMap"
-            ? "\nroughnessFactor=mix(roughnessFactor,.84,joint);"
+            ? "\nroughnessFactor=mix(clamp(roughnessFactor+.13*polish,.065,1.),.84,joint);"
             : ""),
       );
     }
@@ -78,7 +89,12 @@ export function contactLayer(scene, barriers, width, bridge) {
         const v =
           (thin ? 103 : 65) * Math.exp(-dist * 5) + 48 * Math.exp(-dist * 23);
         const index = j * res + i;
-        pixels[index] = Math.max(pixels[index], v);
+        // Compound furniture and wall contacts without summing to black.
+        const prior = pixels[index];
+        pixels[index] = Math.min(
+          175,
+          Math.max(prior, v) + 0.22 * Math.min(prior, v),
+        );
       }
     }
   }
