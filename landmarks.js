@@ -518,7 +518,7 @@ export function propertyPicker(base, streetY) {
     const level = Math.floor((hit.point.y - streetY - podium) / 3.6) + 1;
     return {
       building: buildings[0],
-      level: T.MathUtils.clamp(level, 0, buildings[0].levels),
+      level: T.MathUtils.clamp(level, 0, buildings[0].levels + 1),
     };
   };
 }
