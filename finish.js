@@ -623,6 +623,27 @@ export function furnishings(suite, textures) {
     );
     bolster.rotation.set(-0.16, side * 0.42, side * 0.14);
   }
+  const bolsterLinen = linen(textures, 0xbca287);
+  for (const [x, z] of [
+    [7.9, 2.2],
+    [-7.9, 2.2],
+    [7.9, -4.6],
+  ]) {
+    for (const side of [-1, 1]) {
+      const sham = pillow(
+        x + side * 0.69,
+        1.08,
+        z - 0.59,
+        1.28,
+        0.48,
+        0.26,
+        fabric,
+      );
+      sham.rotation.set(-0.41, side * 0.06, side * 0.035);
+    }
+    const bolster = pillow(x, 1.066, z - 0.31, 1.07, 0.35, 0.23, bolsterLinen);
+    bolster.rotation.set(-0.27, -0.07, 0.025);
+  }
   detailing(suite, textures);
   houseplants(suite);
   // Inset hob, basin and tap on the island, place settings at the dining table.
