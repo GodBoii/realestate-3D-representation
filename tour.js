@@ -1,3 +1,4 @@
+import { drawRoom } from "./room-light.js";
 import { windowLight } from "./window-light.js";
 import { linen } from "./textiles.js";
 import { reflection } from "./reflections.js";
@@ -214,7 +215,8 @@ export function interior(renderer, home, sky, exterior, textures) {
     renderer.autoClear = false;
     try {
       renderer.clearDepth();
-      renderer.render(scene, cam);
+      if (shared && !shared.fill) renderer.render(scene, cam);
+      else drawRoom(renderer, scene, cam);
       if (entry < 1) doorway(renderer, cam.aspect, residence, entry);
     } finally {
       renderer.autoClear = autoClear;
