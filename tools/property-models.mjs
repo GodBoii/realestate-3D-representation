@@ -10,7 +10,7 @@ import {
   writeSync,
 } from "node:fs";
 import { buildings } from "../buildings.js";
-import { landmarks, offSite } from "../landmarks.js";
+import { landmarks, contextBuildings } from "../landmarks.js";
 import { forecourts } from "../forecourts.js";
 import { fitOut, specials } from "../suites.js";
 
@@ -34,7 +34,7 @@ const base = new T.Group(),
   glow = new Set();
 landmarks(base, glow, textures);
 const site = JSON.parse(readFileSync("public/worli.json", "utf8"));
-site.buildings = site.buildings.filter(offSite);
+site.buildings = contextBuildings(site.buildings);
 const garden = new T.Group();
 forecourts(garden, site, textures, glow);
 
