@@ -1,4 +1,4 @@
-import { buildings } from "./buildings.js";
+import { buildings, commonLevels, tourRoutes } from "./buildings.js";
 import { floorEye, podium } from "./location.js";
 import "@fontsource/manrope/latin-500.css";
 import "@fontsource/manrope/latin-600.css";
@@ -13,6 +13,7 @@ import {
   AudioLines,
   Maximize,
   Sun,
+  Sunset,
   Moon,
   X,
   Menu,
@@ -39,6 +40,7 @@ const icons = () =>
       AudioLines,
       Maximize,
       Sun,
+      Sunset,
       Moon,
       X,
       Menu,
@@ -121,21 +123,158 @@ function toast(s) {
   $("#status").textContent = s;
   notice = setTimeout(() => ($("#status").textContent = ""), 3200);
 }
-function setTime(value) {
-  range.value = value;
-  const t = Number(value),
-    mins =
-      Math.round((t <= 60 ? 600 + t * 8.5 : 1110 + (t - 60) * 5.25) / 5) * 5;
+let live = true;
+function setTime(minutes) {
+  const mins = Number(minutes);
+  range.value = mins;
   const text =
     (Math.floor(mins / 60) % 12 || 12) +
     ":" +
     String(mins % 60).padStart(2, "0") +
     (mins >= 720 ? " PM" : " AM");
   $("#clock").textContent = text;
+  $("#clock").title = live ? "Local time" : "Return to local time";
   range.setAttribute("aria-valuetext", text);
-  world?.light(t);
+  // Blend the existing night, golden-hour and daylight environments.
+  const keys = [
+    [0, 100],
+    [300, 100],
+    [390, 60],
+    [540, 14],
+    [720, 0],
+    [900, 8],
+    [1050, 36],
+    [1110, 60],
+    [1200, 94],
+    [1320, 100],
+    [1440, 100],
+  ];
+  const i = keys.findIndex(([m]) => m > mins);
+  const [from, a] = keys[i - 1],
+    [to, b] = keys[i];
+  world?.light(a + ((b - a) * (mins - from)) / (to - from), mins < 720);
 }
-range.oninput = () => setTime(range.value);
+function syncTime() {
+  if (!live) return;
+  const now = new Date();
+  setTime(now.getHours() * 60 + now.getMinutes());
+}
+function previewTime(minutes) {
+  live = false;
+  setTime(minutes);
+}
+range.oninput = () => previewTime(range.value);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncTime();
+});
+function tickClock() {
+  syncTime();
+  setTimeout(tickClock, 60000 - (Date.now() % 60000));
+}
+
+let featured = buildings[0],
+  slideTimer,
+  paused = reduced.matches;
+let guide, chapterTimer;
+function sequenceControls(kind, stopped, label) {
+  return (
+    '<div class="sequence">' +
+    circle(kind + "-prev", "arrow-left", "Previous " + label) +
+    circle(
+      kind + "-toggle",
+      stopped ? "play" : "pause",
+      (stopped ? "Play " : "Pause ") + label,
+    ) +
+    circle(kind + "-next", "arrow-right", "Next " + label) +
+    "</div>"
+  );
+}
+function scheduleSlide() {
+  clearTimeout(slideTimer);
+  if (paused || mode !== "home") return;
+  slideTimer = setTimeout(() => {
+    if (
+      document.hidden ||
+      dialog.open ||
+      document.body.classList.contains("menuOpen") ||
+      $(
+        ".ctas:hover, .ctas:focus-within, nav [data-go=tower]:hover, nav [data-go=tower]:focus-visible",
+      )
+    )
+      return scheduleSlide();
+    slide(1);
+  }, 3000);
+}
+function slide(step) {
+  clearTimeout(slideTimer);
+  const next =
+    buildings[
+      (buildings.indexOf(featured) + step + buildings.length) % buildings.length
+    ];
+  const update = () => {
+    if (mode !== "home") return;
+    featured = next;
+    renderIntro();
+    icons();
+    if (world) {
+      world.start(
+        "home",
+        floor,
+        null,
+        rooms,
+        featured === buildings[0] ? undefined : featured,
+      );
+      scheduleSlide();
+    }
+  };
+  if (!world || reduced.matches || !document.startViewTransition)
+    return update();
+  document.startViewTransition(update);
+}
+function renderIntro() {
+  const b = featured;
+  const focus = document.activeElement?.dataset.go;
+  const content =
+    '<article class="intro">' +
+    title(
+      "Worli, Mumbai · " +
+        String(buildings.indexOf(b) + 1).padStart(2, "0") +
+        " / " +
+        buildings.length,
+      b.name,
+    ) +
+    "<p>" +
+    b.type +
+    " · " +
+    b.levels +
+    ' floors</p><div class="ctas">' +
+    cta("explore", "Explore " + b.name) +
+    '<button class="play" data-go="film"><span class="circle ghost">' +
+    icon("play") +
+    "</span>Watch tour</button></div>" +
+    sequenceControls("slide", paused, "building") +
+    "</article>";
+  if ($(".intro")) $(".intro").outerHTML = content;
+  else main.innerHTML = content;
+  if (focus?.startsWith("slide-"))
+    main.querySelector('[data-go="' + focus + '"]')?.focus();
+}
+reduced.onchange = () => {
+  paused = reduced.matches;
+  if (mode === "home" && $(".intro")) {
+    renderIntro();
+    icons();
+    scheduleSlide();
+  }
+};
+$("#model").addEventListener("pointerdown", () => {
+  if (mode === "home" && !paused) {
+    paused = true;
+    clearTimeout(slideTimer);
+    renderIntro();
+    icons();
+  }
+});
 function film() {
   const video = document.createElement("video");
   video.muted = true;
@@ -145,15 +284,18 @@ function film() {
   main.innerHTML =
     back("home", "Overview") +
     '<article class="gallery">' +
-    title("Exterior tour", "Worli waterfront") +
-    '<div class="arrows"></div></article><div class="progress"></div>';
-  const controls = $(".arrows"),
+    title("Aurelia · Exterior tour", "Worli waterfront") +
+    '<div class="arrows"><span id="playback"></span><button data-go="interiors">Tour interiors →</button></div></article><div class="progress"></div>';
+  const controls = $("#playback"),
     progress = $(".progress");
   const update = () => {
     controls.innerHTML = video.paused
       ? circle("toggle", "play", "Play")
       : circle("toggle", "pause", "Pause");
     icons();
+  };
+  video.onended = () => {
+    if (video.isConnected) startGuide();
   };
   video.onplay = video.onpause = update;
   video.ontimeupdate = () => {
@@ -185,10 +327,71 @@ function changeFloor(n) {
   world?.select(n);
 }
 
-function visitBuilding(b) {
-  return switchView("tower", b === buildings[0] ? undefined : b);
+function visitBuilding(b, level) {
+  featured = b;
+  if (b === buildings[0]) {
+    if (commonLevels[level]) return show("walk", commonLevels[level]);
+    if (level) floor = level;
+  }
+  return transitionTo("tower", b === buildings[0] ? undefined : b, level);
 }
-
+function startGuide() {
+  const stops = tourRoutes[featured.id];
+  guide = { stops, index: 0, paused: reduced.matches };
+  openChapter();
+}
+function openChapter() {
+  clearTimeout(chapterTimer);
+  const stop = guide.stops[guide.index];
+  if (featured === buildings[0])
+    transitionTo("walk", undefined, undefined, false, stop, guide);
+  else {
+    const [level, roomIndex] = stop;
+    if (mode === "suite" && +$(".floor-list").value === level) {
+      const picker = $(".room-list");
+      picker.value = roomIndex;
+      picker.dispatchEvent(new Event("change"));
+      chapterControls();
+    } else transitionTo("suite", featured, level, false, undefined, guide);
+  }
+}
+function chapterControls() {
+  clearTimeout(chapterTimer);
+  const step = guide.index + 1;
+  const label =
+    mode === "walk"
+      ? (sharedSpaces[walkStop] ?? rooms[walkStop])
+      : "Level " +
+        $(".floor-list").value +
+        " · " +
+        $(".room-list").selectedOptions[0].text;
+  $(".chapter")?.remove();
+  main.insertAdjacentHTML(
+    "beforeend",
+    '<article class="chapter glass"><div><small>' +
+      featured.name +
+      " · " +
+      step +
+      " / " +
+      guide.stops.length +
+      "</small><strong>" +
+      label +
+      "</strong></div>" +
+      sequenceControls("chapter", guide.paused, "chapter") +
+      '<button data-go="free">Explore here</button></article>',
+  );
+  icons();
+  if (!guide.paused)
+    chapterTimer = setTimeout(() => {
+      if (dialog.open || document.hidden) return chapterControls();
+      if (step === guide.stops.length) {
+        guide.paused = true;
+        return chapterControls();
+      }
+      guide.index++;
+      openChapter();
+    }, 6500);
+}
 function directory() {
   dialog.querySelector("section").innerHTML =
     title("Worli · Mumbai", "Buildings") +
@@ -298,6 +501,16 @@ function panel(plan, property) {
     '</div><div class="hint">' +
     icon("move-3d") +
     'Drag to orbit</div><div id="pins"></div>';
+  if (!plan) {
+    $(".panel").insertAdjacentHTML(
+      "afterbegin",
+      '<select id="building" aria-label="Building"></select>',
+    );
+    for (const b of buildings)
+      $("#building").add(new Option(b.name, b.id, false, b === featured));
+    $("#building").onchange = (e) =>
+      visitBuilding(buildings.find((b) => b.id === e.target.value));
+  }
   if (property) {
     $("#property-floor").onchange = (e) =>
       e.target.value ? world?.select(+e.target.value) : world?.control("reset");
@@ -317,33 +530,74 @@ function prepareWorld() {
     m.build(
       $("#model"),
       (level, building) => {
-        if (mode === "home") {
-          if (building === buildings[0] && level && level !== 15) floor = level;
-          visitBuilding(building);
-        } else changeFloor(level);
+        if (mode === "home") return visitBuilding(building, level);
+        if (building !== buildings[0]) {
+          $("#property-floor").value = level;
+          world.select(level);
+        } else if (commonLevels[level]) show("walk", commonLevels[level]);
+        else changeFloor(level);
       },
       (index) => show("walk", index),
     ),
   ));
 }
 function show(next, stop = room) {
-  const open = () => switchView(next, undefined, undefined, false, stop);
-  const direct =
-    mode === next ||
-    (mode === "plan" && next === "tower") ||
-    (mode === "tower" && next === "plan");
-  if (
-    direct ||
-    reduced.matches ||
-    !document.startViewTransition ||
-    next === "map" ||
-    mode === "map"
-  )
-    return open();
-  if (!world) return open();
-  document.startViewTransition(open);
+  if (next === "tower") return visitBuilding(featured);
+  return transitionTo(next, undefined, undefined, false, stop);
 }
-async function switchView(next, property, chosenFloor, planView = false, stop) {
+let navigation = 0;
+async function transitionTo(next, ...args) {
+  if (dialog.open) dialog.close();
+  const token = ++navigation;
+  clearTimeout(slideTimer);
+  clearTimeout(chapterTimer);
+  const open = () => token === navigation && switchView(next, ...args);
+  if (reduced.matches || mode === "map" || next === "map") return open();
+  if (["walk", "suite", "plan"].includes(next)) {
+    const label =
+      next === "plan" || args[2]
+        ? "Floor plan"
+        : (sharedSpaces[args[3]] ?? featured.name);
+    return revealScene(label, open);
+  } else if (world && document.startViewTransition)
+    document.startViewTransition(open);
+  else return open();
+}
+async function revealScene(label, open) {
+  const veil = document.createElement("div");
+  veil.className = "scene-veil";
+  veil.textContent = label;
+  document.body.append(veil);
+  await veil.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 240,
+    fill: "both",
+  }).finished;
+  try {
+    await open();
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  } finally {
+    await veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 480,
+      easing: "ease-out",
+      fill: "both",
+    }).finished;
+    veil.remove();
+  }
+}
+async function switchView(
+  next,
+  property,
+  chosenFloor,
+  planView = false,
+  stop,
+  tour,
+) {
+  guide = tour;
+  document.body.classList.toggle("guided", !!guide);
+  if (property) featured = property;
+  if (["plan", "walk", "balcony"].includes(next)) featured = buildings[0];
   const current = ++revision;
   if (dialog.open) dialog.close();
   clearTimeout(notice);
@@ -368,7 +622,7 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
         "active",
         b.dataset.go ===
           (property
-            ? "buildings"
+            ? "tower"
             : mode === "walk" && walkOrigin === "home"
               ? "amenities"
               : model || ["walk", "balcony"].includes(mode)
@@ -377,14 +631,7 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
       ),
     );
   if (mode === "home") {
-    main.innerHTML =
-      '<article class="intro">' +
-      title("Worli, Mumbai", "Aurelia") +
-      '<p>Sky residences overlooking the Arabian Sea</p><div class="ctas">' +
-      cta("tower", "Explore tower") +
-      '<button class="play" data-go="film"><span class="circle ghost">' +
-      icon("play") +
-      "</span>Watch tour</button></div></article>";
+    renderIntro();
   } else if (mode === "suite") suitePanel(property);
   else if (model) panel(mode === "plan", property);
   else main.replaceChildren();
@@ -418,12 +665,24 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
     }
   }
   if (mode === "home" || model) {
+    if (mode === "home")
+      property = featured === buildings[0] ? undefined : featured;
     world.start(mode, floor, $("#pins"), rooms, property);
+    if (mode === "home") scheduleSlide();
+    if (mode === "tower" && property && chosenFloor) {
+      $("#property-floor").value = chosenFloor;
+      world.select(chosenFloor);
+    }
     setTime(range.value);
   } else if (mode === "suite") {
     const root = $(".suite-ui");
     try {
       world.visit(property, chosenFloor, root, planView);
+      if (guide) {
+        const picker = $(".room-list");
+        picker.value = guide.stops[guide.index][1];
+        if (picker.selectedIndex > 0) picker.dispatchEvent(new Event("change"));
+      }
       setTime(range.value);
     } catch (error) {
       console.error(error);
@@ -521,8 +780,8 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
           if (mode === "walk" && walkStop === destination && picker.isConnected)
             world.inside(destination);
         };
-        if (acrossLevels && !reduced.matches && document.startViewTransition)
-          document.startViewTransition(visit);
+        if (acrossLevels && !reduced.matches)
+          revealScene(picker.selectedOptions[0].text, visit);
         else visit();
       };
     }
@@ -552,6 +811,7 @@ async function switchView(next, property, chosenFloor, planView = false, stop) {
   } else {
     film();
   }
+  if (guide) chapterControls();
   icons();
 }
 function contact() {
@@ -623,6 +883,39 @@ document.addEventListener("click", async (e) => {
     return;
   }
   document.body.classList.remove("menuOpen");
+  if (go.startsWith("slide-")) {
+    if (go === "slide-toggle") {
+      paused = !paused;
+      renderIntro();
+      icons();
+      return scheduleSlide();
+    }
+    return slide(go === "slide-next" ? 1 : -1);
+  }
+  if (go === "explore") return visitBuilding(featured);
+  if (go === "interiors" || (go === "film" && featured !== buildings[0]))
+    return startGuide();
+  if (go === "free") {
+    clearTimeout(chapterTimer);
+    guide = undefined;
+    document.body.classList.remove("guided");
+    $(".chapter").remove();
+    return;
+  }
+  if (go.startsWith("chapter-") && guide) {
+    if (go === "chapter-toggle") {
+      guide.paused = !guide.paused;
+      if (!guide.paused && guide.index === guide.stops.length - 1) {
+        guide.index = 0;
+        return openChapter();
+      }
+      return chapterControls();
+    }
+    guide.index =
+      (guide.index + (go === "chapter-next" ? 1 : -1) + guide.stops.length) %
+      guide.stops.length;
+    return openChapter();
+  }
   if (["home", "tower", "plan", "film", "map", "walk", "balcony"].includes(go))
     return show(go);
   if (go === "amenities") return show("walk", "pool");
@@ -631,7 +924,7 @@ document.addEventListener("click", async (e) => {
     const b = buildings.find((b) => go.endsWith("-" + b.id));
     if (b === buildings[0]) return show("plan");
     const chosen = dialog.open ? 0 : Number($("#property-floor")?.value);
-    return switchView("suite", b, chosen || undefined, go.startsWith("cut-"));
+    return transitionTo("suite", b, chosen || undefined, go.startsWith("cut-"));
   }
   if (go.startsWith("visit-")) {
     const b = buildings.find((b) => go === "visit-" + b.id);
@@ -655,7 +948,11 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (["day", "night", "sunset"].includes(go))
-    return setTime(go === "day" ? 0 : go === "sunset" ? 60 : 100);
+    return previewTime(go === "day" ? 720 : go === "sunset" ? 1110 : 1320);
+  if (go === "live") {
+    live = true;
+    return syncTime();
+  }
   if (go === "curtain") {
     if (!sharedSpaces[walkStop]) return world.tour.curtain();
     $("#way").value = room;
@@ -691,5 +988,5 @@ window.onkeydown = (e) => {
     else if (mode !== "home") show(mode === "plan" ? "tower" : "home");
   }
 };
-setTime(60);
+tickClock();
 show("home");
