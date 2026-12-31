@@ -5,7 +5,7 @@ import { propertyTour } from "./property-tour.js";
 import { floorTooltip } from "./floor-tooltip.js";
 import { podium } from "./location.js";
 import { buildings } from "./buildings.js";
-import { landmarks, offSite, propertyPicker } from "./landmarks.js";
+import { landmarks, contextBuildings, propertyPicker } from "./landmarks.js";
 import { landscape, terraces } from "./landscape.js";
 import { surroundings, waterfront } from "./neighbourhood.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -58,7 +58,7 @@ export async function build(root, onSelect, enter) {
   sun.position.set(-70, 120, 60);
   const fill = new T.DirectionalLight(0xbfe0ff, 1.2);
   fill.position.set(60, 35, -30);
-  site.buildings = site.buildings.filter(offSite);
+  site.buildings = contextBuildings(site.buildings);
   const blocks = surroundings(site.buildings);
   const base = new T.Group();
   base.add(buildingDetails(site.buildings, { mapDriveway: false }));
