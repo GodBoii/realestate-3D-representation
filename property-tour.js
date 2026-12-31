@@ -112,6 +112,8 @@ export function propertyTour(renderer, city, sky, textures) {
       .lerp(new T.Color(0xddeeff), d)
       .lerp(new T.Color(0x98baff), n);
     lights.sky.intensity = 1.55 + 0.76 * d - 1.21 * n;
+    lights.sun.shadow.radius =
+      ((0.042 - 0.021 * d + 0.01 * n) * lights.sun.shadow.mapSize.x) / 30;
     lights.sun.intensity = (outdoor ? 2.18 : 1.48) + d * 1.18 - n * 1.32;
     lights.sun.position.set(-6 + d * 14, 4 + d * 7, -12);
     lights.sun.color
@@ -150,7 +152,6 @@ export function propertyTour(renderer, city, sky, textures) {
     });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.radius = 2.1;
     sun.shadow.bias = -0.00035;
     sun.shadow.normalBias = 0.011;
     fit.scene.add(sun, ambient);
