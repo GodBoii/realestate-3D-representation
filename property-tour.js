@@ -334,7 +334,15 @@ export function propertyTour(renderer, city, sky, textures) {
         go(i, true);
       } else go(i);
     };
-    panel.querySelector(".plan-button").onclick = () => setPlan(!plan);
+    panel.querySelector(".plan-button").onclick = () => {
+      const toggle = () => {
+        if (panel !== root) return;
+        setPlan(!plan);
+        draw(performance.now());
+      };
+      if (reduced.matches || !document.startViewTransition) toggle();
+      else document.startViewTransition(toggle);
+    };
     panel.querySelector(".recenter").onclick = () => setPlan(plan);
     function interrupt() {
       path = [];
