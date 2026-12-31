@@ -17,6 +17,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1360, height: 800 },
     reducedMotion: "reduce",
+    timezoneId: "Asia/Kolkata",
   });
   const errors = [];
   page.on("request", (request) => {
@@ -38,7 +39,12 @@ try {
   };
   page.setDefaultTimeout(12000);
   const url = server.resolvedUrls.local[0];
+  await page.clock.setFixedTime(new Date("2026-01-01T01:42:00Z"));
   await page.goto(url);
+  assert.equal(await page.innerText("#clock"), "7:12 AM");
+  await click("night");
+  await click("live");
+  assert.equal(await page.innerText("#clock"), "7:12 AM");
   await click("night");
   assert.equal(await page.locator("#clock").innerText(), "10:00 PM");
   await click("sunset");
@@ -53,6 +59,29 @@ try {
   await click("toggle");
   assert.ok(await film.evaluate((v) => v.paused));
   assert.equal(await film.evaluate((v) => v.videoWidth), 1920);
+  await click("interiors");
+  await page.locator(".chapter").waitFor();
+  assert.equal(await page.inputValue("#way"), "lobby");
+  await click("chapter-next");
+  assert.equal(await page.inputValue("#way"), "garden");
+  await click("home");
+  await click("slide-next");
+  assert.equal(
+    await page.innerText("[data-go=explore]"),
+    "Explore Pearl Hotel",
+  );
+  await click("film");
+  assert.match(await page.innerText(".chapter"), /Reception/);
+  await click("chapter-next");
+  assert.equal(await page.inputValue(".floor-list"), "11");
+  await click("chapter-next");
+  assert.equal(await page.inputValue(".room-list"), "1");
+  await click("free");
+  await click("tower");
+  assert.equal(await page.inputValue("#building"), "pearl");
+  await page.selectOption("#building", "canopy");
+  assert.equal(await page.innerText(".property h2"), "Canopy");
+  await page.selectOption("#building", "aurelia");
   await click("amenities");
   await page.locator("#way").waitFor();
   assert.equal(await page.inputValue("#way"), "pool");
