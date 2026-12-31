@@ -87,7 +87,7 @@ export function forecourts(base, site, textures, glow) {
         ([a, b, c, d]) =>
           a < cx + 36 && b > cx - 36 && c < cz + 36 && d > cz - 36,
       );
-    const style = [0.91, 1, 0.78, 0.89, 0.68, 0.95][index];
+    const style = [0.91, 1, 0.78, 0.89, 0.68, 0.95, 0.82, 0.93, 1, 0.75][index];
     const xRange = original ? 6 : 15;
     for (let i = -xRange; i <= xRange; i++)
       for (let j = -14; j <= 14; j++) {
