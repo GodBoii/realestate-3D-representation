@@ -2,7 +2,7 @@
 
 An interactive architectural concept. Aurelia, its inventory, areas and visualisations are fictional. The location is illustrative. No property is being offered for sale.
 
-## Five property studies
+## Nine property studies
 
 Open [the gallery](studies/index.html) locally in a browser or visit [the development gallery](http://localhost:5188/studies/index.html) while Vite is running. Pick a building and a room, then select a large image to inspect it. Use the arrow keys to move between images and Escape to close. The gallery and packed Blender files are separate from the production web build.
 
@@ -10,6 +10,10 @@ Each file opens with an exterior scene. In Blender 5.2, use the Scene selector t
 
 | Blender file | Furnished levels | PNGs including exterior |
 | --- | --- | --- |
+| [Indigo Hotel](studies/indigo/indigo.blend) | 1 art lobby, 10 guest suite, 16 sunset bar | 2 |
+| [Lotus Galleria](studies/lotus/lotus.blend) | 1 pottery market, 3 ceramics hall, 6 garden café | 2 |
+| [Sol House](studies/sol/sol.blend) | 1 palm lounge, 8 guest suite, 12 roof garden | 2 |
+| [Folio Arcade](studies/folio/folio.blend) | 1 bookshop, 2 reading gallery, 5 reading café | 2 |
 | [Pearl Hotel](studies/pearl/pearl.blend) | 1 reception, 14 ocean salon and king suite, 21 infinity pool | 5 |
 | [Saffron House](studies/saffron/saffron.blend) | 1 courtyard and arcade, 4 salon and suite, 7 sunset bar | 6 |
 | [Canopy](studies/canopy/canopy.blend) | 1 lobby, 12 living room and terrace, 18 roof garden | 5 |
@@ -18,7 +22,7 @@ Each file opens with an exterior scene. In Blender 5.2, use the Scene selector t
 
 To regenerate from the repository root after installing the dependencies below, run `node tools/property-models.mjs` and then `python tools/property_studies.py --preview` using bpy 5.2.4 and NumPy. Preview renders go to tools/exterior-cache/properties/proofs. The builder uses tools/Worli.blend for the city and reads geometry from the same functions as the interactive tour. It replaces screen-based shading with Cycles lights and materials. The city and site are illustrative.
 
-Remove `--preview` to write the five Blender files and 27 full-size PNGs under studies. Use `--property haven --only bridge spa` to render selected images. A full-size run also rebuilds the selected property's blend file, even when limiting the image list. Save manual edits under a different name first.
+Remove `--preview` to write the nine Blender files and 35 full-size PNGs under studies. Use `--property haven --only bridge spa` to render selected images. A full-size run also rebuilds the selected property's blend file, even when limiting the image list. Save manual edits under a different name first.
 
 ## Run locally
 
@@ -32,6 +36,10 @@ Open **Buildings** and select a name to orbit its exterior. The footprints link 
 
 | Property | Typical floor | Special levels |
 | --- | --- | --- |
+| Indigo Hotel | Guest salon with pendant cluster, king suite and bath | Art lobby on 1, sunset bar on 16 |
+| Lotus Galleria | Glazed vessels, central plinth and display islands | Pottery market on 1, garden café on 6 |
+| Sol House | Guest salon, king suite, bath and breakfast room | Palm lounge on 1, roof garden on 12 |
+| Folio Arcade | Bookshelves, book tables and a planted reading gallery | Bookshop on 1, reading café on 5 |
 | Pearl Hotel | Ocean salon, king suite, bath and breakfast room | Reception on 1, pool deck on 21 |
 | Saffron House | Guest salon, king suite, bath and breakfast room | Courtyard restaurant on 1, sunset bar on 7 |
 | Canopy | Living room, kitchen, bedroom and terrace | Lobby on 1, roof garden on 18 |
@@ -47,7 +55,7 @@ Regular levels reuse a layout with the city camera at the selected elevation. Us
 - Selecting Enter residence or a room pin opens the numbered door to the selected Aurelia residence. Drag or walk to skip the opening. Reduced motion skips it automatically. The west-facing windows and terrace show the surrounding 3D city at the selected floor height. Drag to turn, W/S to walk, A/D to turn, or use the on-screen controls. Choose from seven viewpoints in the residence, including all three bedrooms and the wash area. The camera moves through the apartment until you drag, walk or select another room. Reduced motion goes straight to the destination. Curtains draws the linen panels and changes the room lighting. Collision checks cover the main walls and large furniture only.
 - Amenities opens the rooftop pool in 3D. Select Ground · Entrance, 15 · Sky garden or Roof · Infinity pool from the tower level selector or the walkthrough picker. Residence returns to your apartment. The 29 residential levels share one layout. The shared spaces are separate walkable scenes at the corresponding heights.
 - Watch tour opens a 15-second 1080p exterior film rendered from the 3D model. Reduced motion starts the film paused. The ocean sound is generated locally. Escape returns to the previous level of the tour.
-- In Location choose a destination, rotate the map with right drag, tilt with two fingers or toggle 2D/3D. Zoom to level 14 or closer for building geometry. Hover over any of the six featured buildings to see the floor under the pointer. Click or tap its model or gold label to open the exterior tour. Other buildings show their mapped or estimated height on hover. Switch to 2D to see satellite imagery without the extrusions. The Navi Mumbai group includes Vashi, Sanpada, Nerul, Seawoods, CBD Belapur, Kharghar, Kopar Khairane, Ghansoli, Airoli and New Panvel. Rail lines and station labels use OpenFreeMap data.
+- In Location choose a destination, rotate the map with right drag, tilt with two fingers or toggle 2D/3D. Zoom to level 14 or closer for building geometry. Hover over any of the ten featured buildings to see the floor under the pointer. Click or tap its model or gold label to open the exterior tour. Other buildings show their mapped or estimated height on hover. Switch to 2D to see satellite imagery without the extrusions. The Navi Mumbai group includes Vashi, Sanpada, Nerul, Seawoods, CBD Belapur, Kharghar, Kopar Khairane, Ghansoli, Airoli and New Panvel. Rail lines and station labels use OpenFreeMap data.
 
 ## Model and imagery
 
@@ -84,22 +92,22 @@ The WebGL renderer captures the water, sky, terrain and surrounding buildings in
 
 [Open the Cycles still](tools/Worli.png) or [download the editable scene](tools/Worli.blend). Keep the tools and public directories together. The Blender scene references eight images under public using relative paths. The original tools/Aurelia.blend remains the source for the GLB and apartment bake.
 
-Run `python tools/cinema.py --preview` from the repository root with bpy 5.2.4. This produces a six-sample draft in tools/exterior-cache/study.png. Run without the flag to rebuild tools/Worli.blend and the 1920 by 2160 PNG at frame 60. The saved camera moves over 120 frames. Cycles uses OptiX when available. The study uses the original tower with added screens, fins and planting, simplified outer building rings, roads and curb lines. The other five featured properties and live traffic belong to the web scene. Watch tour uses the WebGL film.
+Run `python tools/cinema.py --preview` from the repository root with bpy 5.2.4. This produces a six-sample draft in tools/exterior-cache/study.png. Run without the flag to rebuild tools/Worli.blend and the 1920 by 2160 PNG at frame 60. The saved camera moves over 120 frames. Cycles uses OptiX when available. The study uses the original tower with added screens, fins and planting, simplified outer building rings, roads and curb lines. The other nine featured properties and live traffic belong to the web scene. Watch tour uses the WebGL film.
 
 | Effect | Where to inspect it | Implementation and limits |
 | --- | --- | --- |
-| Procedural noise | Open water, stone and the 3D map | Ocean ripples fade below a pixel. Cycles varies polish across tile boundaries with object-space noise. Map walls use a deterministic mineral pattern and a continuous band of reflected buildings. |
-| Normal maps | Canopy planks and Pearl stone | The live floor offsets diffuse, OpenGL normal and roughness samples together. Continuous UV gradients prevent seams from blurring. In Cycles the Courses UV layer adds a recessed joint over the scanned normal. |
+| Procedural noise | Open water, stone and the 3D map | A smooth lattice of wear crosses the floor joints. Lotus uses a speckled glaze in Cycles. Ocean ripples fade below a pixel. Cycles varies polish across tile boundaries with object-space noise. Map walls use a deterministic mineral pattern and a continuous band of reflected buildings. |
+| Normal maps | Canopy planks and Pearl stone | The live floor offsets diffuse, OpenGL normal and roughness samples together. Continuous UV gradients prevent seams from blurring. A bevel at the joint perturbs both the tangent normal and the reflected view. In Cycles the Courses UV layer adds a recessed joint over the scanned normal. |
 | Roughness maps | Floor highlights | The green channel modulates live planar reflection spread. Cycles combines the scan with broad variations in wear and drives a smoother clear coat from the same signal. |
-| Ambient occlusion | Balcony recesses and building bases | Four pairs of depth samples estimate exterior contact shading. Off-screen geometry is unavailable. MapLibre shades walls and ground. Cycles mixes short-range occlusion with indirect light. |
-| HDRI sky | Rotate toward the sea and change the clock | The visible sun and ocean highlights follow the key light. Night reflections use a cool luminance remap of the dusk panorama. Environment filtering runs at presets and after slider movement settles. |
-| Soft shadows | Street view and city map | PCF filter width follows the selected site's shadow camera and time of day. The map softens polygon edges with a zoom-dependent fringe. Cycles varies solar angle and lamp radius. |
-| Planar reflection | Pearl pool, washroom mirrors and floors | Local reflection cameras exclude each other. Pool reflections and surface normals share seven waves. Floor reflections fade at joints. Cycles traces glossy rays directly. |
-| Subsurface scattering | Planting, linen and upholstery | Cycles uses short scattering distances for property textiles and leaves, with a translucent lobe for open leaf meshes. WebGL approximates transmission with shadowed backlighting. |
-| Particles | Entrances at standing height | Seeded motes rise together in gusts and fade near the eye and beyond planting beds. Reduced motion freezes their clock. |
-| Volumetric lighting | Orbit toward the setting sun | Twelve steps integrate shadowed light and extinction over the first 340 metres. The marine layer thins with altitude in WebGL and Cycles. |
-| Motion blur | Street approach and film | A depth-aware camera shutter spans up to 16 pixels, capped at half a frame and 1/48 second. Film cuts reset it. Reduced motion disables live blur. The Cycles flyby uses a half-frame shutter. Property stills keep it off. |
-| Colour grade | Exterior orbit and Watch tour | Cool shadows and warm highlights feed a peak-channel roll-off to preserve saturated lamps. Cycles uses AgX with medium-high contrast and separate exterior and room exposures. |
+| Ambient occlusion | Balcony recesses and building bases | Four pairs of depth samples estimate exterior contact shading. Off-screen geometry is unavailable. MapLibre shades walls and ground. Room contact masks compound at corners with a cap to preserve detail. Cycles mixes short-range occlusion with indirect light. |
+| HDRI sky | Rotate toward the sea and change the clock | The visible sun and ocean highlights follow the key light. Day and dusk share angular colour response in both the visible sky and filtered environment. Night reflections use a cool luminance remap of the dusk panorama. Environment filtering runs at presets and after slider movement settles. |
+| Soft shadows | Street view and city map | PCF filter width follows the selected site's shadow camera and time of day. Room shadows use a 21–52 mm filter radius as the sun lowers. The map softens polygon edges with a zoom-dependent fringe. Cycles varies solar angle and lamp radius. |
+| Planar reflection | Pearl pool, washroom mirrors and floors | Local reflection cameras exclude each other. Pool reflections and surface normals share seven waves. A nine-tap weighted filter spreads floor reflections with roughness and distance. Cycles traces glossy rays directly. |
+| Subsurface scattering | Planting, linen and upholstery | Cycles uses short scattering distances for ceramic slip, property textiles and leaves, with a translucent lobe for open leaf meshes. WebGL approximates transmission with shadowed backlighting. |
+| Particles | Entrances at standing height | Seeded motes brighten when viewed towards the sun, rise together in gusts and fade near the eye and beyond planting beds. Reduced motion freezes their clock. |
+| Volumetric lighting | Orbit toward the setting sun | Twelve steps integrate shadowed light and extinction over the first 340 metres. Light fades at the shadow volume boundary. The marine layer thins with altitude in WebGL and Cycles. |
+| Motion blur | Street approach and film | A depth-aware camera shutter spans up to 16 pixels, capped at half a frame and 1/48 second. Longer trails use up to eleven taps. Resizing and film cuts reset the shutter. Reduced motion disables live blur. The Cycles flyby uses a half-frame shutter. Property stills keep it off. |
+| Colour grade | Exterior orbit and Watch tour | Chroma-sensitive saturation, cool shadows and warm highlights feed a peak-channel roll-off to preserve saturated lamps. Cycles uses AgX with medium-high contrast and separate exterior and room exposures. |
 
 The exterior pass runs on the main orbit and street camera. Walkthroughs, balcony views, cutaways and cube probes retain their separate compositing paths. The time control changes the lighting.
 
