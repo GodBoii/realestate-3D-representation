@@ -137,7 +137,7 @@ export function build(container, open, toast) {
           filter: [
             "all",
             layer.filter,
-            [">", ["distance", plots], 17],
+            [">", ["distance", plots], 23],
             [
               "any",
               ["!", ["in", ["get", "h"], ["literal", [20, 21, 22, 25]]]],
