@@ -50,7 +50,7 @@ export function build(container, open, toast) {
     coordinates: buildings.slice(1).map((b) => position(b).toArray()),
   };
   const overview = () => ({
-    center: position({ x: 74, z: -45 }),
+    center: position({ x: 105, z: -14 }),
     zoom:
       16.52 +
       Math.log2(
