@@ -73,10 +73,17 @@ export function coastalLight(renderer, scene, camera, sun, dome) {
       float lit=0.,transmission=1.;
       float altitude=eye.y+ray.y*reach*seed/12.;
       for(int i=0;i<12;i++){
-        float density=mix(.009,.0016,smoothstep(0.,165.,altitude));
+        // Salt haze collects in the lowest street canyons, especially at dusk.
+        float marine=1.-smoothstep(-7.,31.,altitude);
+        float density=mix(.0072,.0016,smoothstep(0.,165.,altitude))
+          +marine*mix(.0052,.0018,day);
         float extinction=1.-exp(-density*reach/12.);
         if(all(greaterThan(q,vec3(0.)))&&all(lessThan(q,vec3(1.))))
-          lit+=transmission*extinction*textureLod(sunMap,q,0.);
+        {
+          vec3 border=min(q,1.-q);
+          float edge=smoothstep(0.,.055,min(min(border.x,border.y),border.z));
+          lit+=edge*transmission*extinction*textureLod(sunMap,q,0.);
+        }
         transmission*=1.-extinction;
         altitude+=ray.y*reach/12.;
         q+=stepUV;
@@ -92,7 +99,10 @@ export function coastalLight(renderer, scene, camera, sun, dome) {
       vec3 tint=mix(vec3(1.13,.98,.85),vec3(1.015,1.,.99),day);
       tint=mix(tint,vec3(1.08,1.,.93),night);
       rgb*=mix(vec3(.76,.98,1.14),tint,smoothstep(.014,.34,y));
-      rgb=mix(vec3(y),rgb,1.12-.07*night);
+      // Protect nearly neutral plaster and reduce chroma in deep blue-hour shadows.
+      float chroma=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+      float richness=smoothstep(.006,.095,chroma)*(1.-smoothstep(.48,1.8,y));
+      rgb=mix(vec3(y),rgb,.97+.16*richness-.10*night*(1.-smoothstep(.0,.13,y)));
       rgb=max(rgb*(1.115+.05*night)-mix(.008,.0025,night),vec3(0.));
       // Compress by peak channel so bright brass and lamps retain their hue.
       float peak=max(max(rgb.r,rgb.g),rgb.b);
@@ -110,12 +120,15 @@ export function coastalLight(renderer, scene, camera, sun, dome) {
         vec2 speed=(st-.5-.5*old.xy/max(.01,old.w))*size*shutter;
         float pixels=length(speed);
         if(old.w>0. && pixels>.65 && pixels<.12*size.y){
-          vec2 stepUV=speed*min(1.,16./pixels)/size/6.;
+          // Keep sample spacing below two pixels on fast pans.
+          int taps=int(clamp(ceil(pixels*.28),1.,5.));
+          vec2 stepUV=speed*min(1.,16./pixels)/size/(2.*float(taps));
           float weight=1.;
-          for(int i=-3;i<=3;i++){
+          for(int i=-taps;i<=taps;i++){
             if(i==0)continue;
             vec2 uv=st+stepUV*float(i);
-            float w=(1.-abs(float(i))*.14)*(1.-smoothstep(.025,.12,abs(textureLod(depthMap,uv,0.).r-depth)/max(.0001,1.-depth)));
+            if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) continue;
+            float w=(1.-abs(float(i))*.45/float(taps))*(1.-smoothstep(.025,.12,abs(textureLod(depthMap,uv,0.).r-depth)/max(.0001,1.-depth)));
             rgb+=textureLod(frameMap,uv,0.).rgb*w;
             weight+=w;
           }
@@ -134,6 +147,7 @@ export function coastalLight(renderer, scene, camera, sun, dome) {
   const vp = new T.Matrix4();
   return function draw(now, motion) {
     renderer.getDrawingBufferSize(size);
+    if (target.width !== size.x || target.height !== size.y) last = -Infinity;
     target.setSize(size.x, size.y);
     renderer.setRenderTarget(target);
     try {
