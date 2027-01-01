@@ -90,7 +90,8 @@ export async function build(root, onSelect, enter) {
     captured,
   });
   landscape(tower, textures, shrubs);
-  terraces(tower, textures);
+  const sea = water(base, dusk, daylight, dome.solar);
+  terraces(tower, textures, sea.phase);
   tower.traverse((o) => {
     if (o.isMesh && !o.material.transparent) o.castShadow = true;
   });
@@ -100,7 +101,7 @@ export async function build(root, onSelect, enter) {
     if (!active) tour.draw();
   });
   const terrain = ground.material;
-  const sea = water(base, dusk, daylight, dome.solar);
+
   seaBreeze(base, sea.phase, dome);
   const roads = streets(
     base,
