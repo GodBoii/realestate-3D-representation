@@ -273,7 +273,53 @@ export function foliage(seed) {
   return { shrub, mesh };
 }
 
-export function terraces(tower, textures) {
+export function terraces(tower, textures, phase) {
+  const leaves = leafMaterial();
+  const scatter = leaves.onBeforeCompile;
+  leaves.onBeforeCompile = (shader) => {
+    scatter(shader);
+    shader.uniforms.windTime = phase;
+    shader.vertexShader =
+      "uniform float windTime;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+       vec3 anchor=(modelMatrix*vec4(position,1.)).xyz;
+       float gust=dot(anchor,vec3(.39,.14,.23))-windTime*1.6;
+       float bend=smoothstep(.93,1.75,position.y);
+       transformed.xz+=bend*vec2(.044,.017)*(sin(gust)+.36*sin(2.7*gust+position.z));`,
+      );
+  };
+  const hardware = new T.MeshStandardMaterial({
+    color: 0x745643,
+    metalness: 0.79,
+    roughness: 0.32,
+  });
+  const clips = [];
+  for (const side of [-1, 1]) {
+    for (let j = -5; j <= 5; j++) {
+      clips.push(
+        new T.BoxGeometry(0.13, 0.14, 0.085).translate(
+          13.3 * side,
+          0.56,
+          j * 1.29,
+        ),
+      );
+      clips.push(
+        new T.BoxGeometry(0.085, 0.105, 0.086).translate(
+          13.3 * side,
+          1.37,
+          j * 1.29,
+        ),
+      );
+    }
+    for (const height of [0.51, 3.45]) {
+      clips.push(
+        new T.BoxGeometry(0.25, 0.065, 12.4).translate(11.65 * side, height, 0),
+      );
+    }
+  }
+  const fittings = mergeGeometries(clips);
   const pottery = new T.MeshStandardMaterial({
     ...textures.concrete,
     color: 0xafa393,
@@ -299,6 +345,12 @@ export function terraces(tower, textures) {
     for (const side of [-1, 1]) {
       const bed = (x, z, w, d) => {
         pots.push(new T.BoxGeometry(w, 0.46, d).translate(x, 0.71, z));
+        pots.push(
+          new T.BoxGeometry(w + 0.053, 0.06, d + 0.053).translate(x, 0.932, z),
+        );
+        wood.push(
+          new T.BoxGeometry(w - 0.07, 0.015, d - 0.07).translate(x, 0.966, z),
+        );
         const count = Math.ceil(Math.max(w, d) * 2.6);
         for (let j = 0; j < count; j++) {
           const t = (j + 0.5) / count - 0.5;
@@ -332,7 +384,15 @@ export function terraces(tower, textures) {
         new T.CylinderGeometry(0.3, 0.24, 0.44, 16).translate(x + 1.48, 0.7, z),
       );
     }
-    floor.add(plants.mesh());
+    const greenery = plants.mesh();
+    greenery.material = leaves;
+    floor.add(greenery);
+    if (!garden) {
+      const detail = new T.LOD();
+      detail.addLevel(new T.Mesh(fittings, hardware), 0);
+      detail.addLevel(new T.Group(), 48, 0.12);
+      floor.add(detail);
+    }
     for (const [parts, mat] of [
       [pots, pottery],
       [wood, timber],
@@ -423,6 +483,22 @@ function entrance(group, textures) {
       5.76 - i * 0.08,
     );
   }
+  // Recessed door runners, tread inserts and slatted canopy soffit.
+  for (const dx of [-0.06, 0.06])
+    box(trim, -22.61 + dx, -6.687, 0, 0.026, 0.025, 3.32);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      box(
+        trim,
+        -23.84 - i * 0.42 + j * 0.035,
+        -6.695 - i * 0.079,
+        0,
+        0.012,
+        0.006,
+        5.76 - i * 0.08,
+      );
+  for (let i = -24; i <= 24; i++)
+    box(trim, -23.37, -3.55, i * 0.18, 1.67, 0.06, 0.055);
   box(trim, -24.26, -3.28, 0, 0.16, 0.58, 9.12);
   box(lights, -24.35, -3.538, 0, 0.018, 0.019, 9.06);
   for (const [parts, mat] of [
