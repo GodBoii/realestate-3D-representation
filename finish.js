@@ -19,7 +19,15 @@ export function surfaces(home) {
   const lightMap = sample("interior-light.png");
   lightMap.flipY = false;
   lightMap.channel = 1;
-  const textures = {};
+  const skyBounce = sample("sky-bounce.png");
+  skyBounce.flipY = false;
+  const textures = {
+    indirect: {
+      skyBounce: { value: skyBounce },
+      skyPower: { value: 0 },
+      fixturePower: { value: 1 },
+    },
+  };
   for (const name of [
     "oak",
     "cloth",
@@ -73,19 +81,55 @@ export function surfaces(home) {
     if (kind === "linen") m.color.set(0xfff5e4).multiplyScalar(1.45);
     if (kind === "plaster") m.color.multiplyScalar(1.64);
     if (kind === "oak") m.color.set(0xf3cda2);
-    if (kind === "cloth") ivory(m);
+    const rug = kind === "cloth";
+    m.customProgramCacheKey = () => (rug ? "woven-rug" : "apartment-bounce");
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, textures.indirect);
+      shader.fragmentShader =
+        `
+        uniform sampler2D skyBounce;
+        uniform float skyPower,fixturePower;
+      ` +
+        shader.fragmentShader.replace(
+          "#include <lights_fragment_maps>",
+          T.ShaderChunk.lights_fragment_maps.replace(
+            "irradiance += lightMapIrradiance;",
+            `irradiance += lightMapIrradiance * fixturePower
+                     + texture2D(skyBounce,vLightMapUv).rgb * skyPower;`,
+          ),
+        );
+      if (rug) weaveRug(shader);
+    };
   });
   return textures;
 }
-function ivory(m) {
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <map_fragment>",
-      `#include <map_fragment>
- float textile=dot(sampledDiffuseColor.rgb,vec3(.84,.1,.06));
- diffuseColor.rgb=diffuse*vec3(1.,.90,.78)*clamp(.43+textile*2.,.1,1.);`,
+function weaveRug(shader) {
+  shader.vertexShader =
+    "varying vec3 rugPoint;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nrugPoint = position;",
     );
-  };
+  shader.fragmentShader = "varying vec3 rugPoint;\n" + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `#include <map_fragment>
+ if(rugPoint.y<.062){
+   vec2 p=rugPoint.xz;
+   bool lounge=abs(p.x)<3.7;
+   vec2 local=lounge?p-vec2(0.,2.55):p-vec2(sign(p.x)*7.9,p.y<0.?-4.6:2.2);
+   vec2 rim=(lounge?vec2(3.625,2.52):vec2(2.4,2.15))-abs(local);
+   float border=min(rim.x,rim.y);
+   float ink=1.-smoothstep(.012,.019,abs(border-.105));
+   ink+=1.-smoothstep(.002,.009,abs(border-.15));
+   vec2 thread=p*vec2(410.,580.)+sin(p.yx*12.)*.8;
+   vec2 rib=cos(thread)*(1.-smoothstep(vec2(.9),vec2(3.1),fwidth(thread)));
+   float nap=dot(sampledDiffuseColor.rgb,vec3(.7,.22,.08));
+   float stitch=cos(37.*p.y+1.3*sin(2.*p.x));
+   vec3 wool=mix(vec3(.59,.43,.29),vec3(.16,.095,.052),ink);
+   diffuseColor.rgb=wool*(.47+nap*1.25)*(.96+.07*rib.x+.1*rib.y+.042*stitch);
+ }`,
+  );
 }
 function project(g, scale) {
   const { position: p, normal: n } = g.attributes,
@@ -465,7 +509,7 @@ export function furnishings(suite, textures) {
     color: 0xc3996a,
     roughness: 0.84,
   });
-  fabric.color.multiplyScalar(1.44);
+  fabric.color.set(0xe8cfae);
   const glow = new T.MeshBasicMaterial({ color: 0xffeaba });
   function add(g, x, y, z, m) {
     if (m.map === textures.oak.map || m.map === textures.linen.map)
@@ -493,12 +537,14 @@ export function furnishings(suite, textures) {
         v = (2 * pos.getY(i)) / h,
         t = (2 * pos.getZ(i)) / d;
       const loft = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42);
-      const pinch = 0.023 * Math.sin(u * 19 + v * 5) * Math.pow(Math.abs(v), 5);
+      const pinch =
+        0.057 * Math.sin(u * 19 + v * 5) * Math.pow(Math.abs(v), 5) +
+        0.035 * Math.cos(v * 18 - u * 4) * Math.pow(Math.abs(u), 4);
       pos.setXYZ(
         i,
         u * w * 0.5 * (1 - 0.056 * v * v - 0.08 * t * t),
         v * h * 0.5 * (1 - 0.062 * u * u - 0.09 * t * t),
-        t * d * (0.12 + 0.53 * loft + pinch),
+        t * d * (0.12 + 0.62 * loft + pinch) - 0.036 * v * v,
       );
     }
     g.computeVertexNormals();
@@ -511,19 +557,37 @@ export function furnishings(suite, textures) {
   }
   for (let i = 0; i < 5; i++) {
     const x = -2.55 + i * 1.05;
-    soft(x, 0.62, 0.98, 1.055, 0.25, 1.32, fabric);
+    const seat = new RoundedBoxGeometry(1.047, 0.25, 1.32, 8, 0.104);
+    const p = seat.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const u = p.getX(j) / 0.524,
+        v = p.getZ(j) / 0.66;
+      const top = T.MathUtils.smoothstep(p.getY(j), 0, 0.1);
+      const crease =
+        Math.sin(31 * u + i + v * 6) * 0.004 * Math.pow(Math.abs(v), 4);
+      p.setY(
+        j,
+        p.getY(j) +
+          top *
+            (0.042 * (1 - u * u) * (1 - v * v) +
+              crease -
+              0.048 * Math.exp(-8 * u * u - 12 * (v + 0.2) ** 2)),
+      );
+    }
+    seat.computeVertexNormals();
+    add(seat, x, 0.62, 0.98, fabric);
     add(welt(1.055, 1.32, 0.062, true), x, 0.62, 0.98, piping);
     const cushion = pillow(
       x + [0.1, -0.16, 0.19, -0.06, 0.11][i],
       1.013 + 0.035 * Math.sin(i * 3.8),
       0.885 + 0.07 * Math.sin(i * 2),
-      0.65,
-      0.64,
-      0.23,
-      linen(textures, [0x984521, 0xf1dabc, 0xb88953, 0x633a2b, 0xe7d6b8][i]),
+      i % 2 ? 0.76 : 0.66,
+      i % 2 ? 0.54 : 0.68,
+      0.28,
+      linen(textures, [0x814a35, 0xe8c9a1, 0x976443, 0x56382c, 0x826557][i]),
     );
     cushion.rotation.set(-0.31, 0.23 * Math.cos(i), 0.19 * Math.sin(i * 2));
-    soft(x, 0.95, 0.44, 1.05, 0.58, 0.42, fabric).rotation.x = 0.1;
+    soft(x, 0.95, 0.44, 1.05, 0.64, 0.45, fabric).rotation.x = -0.13;
   }
   const throwOverSeat = sofaThrow(textures);
   throwOverSeat.position.x = 0.58;
@@ -564,10 +628,54 @@ export function furnishings(suite, textures) {
     roughness: 0.26,
   });
   const edge = new T.MeshStandardMaterial({ color: 0xeee1c8 });
+  // A continuous oak veneer across the rolled racetrack tabletop.
+  const top = new T.LatheGeometry(
+    [
+      [0, 0.455],
+      [0.805, 0.455],
+      [0.82, 0.462],
+      [0.826, 0.476],
+      [0.826, 0.505],
+      [0.82, 0.518],
+      [0.808, 0.524],
+      [0, 0.524],
+    ].map(([r, y]) => new T.Vector2(r, y)),
+    128,
+  );
+  const verts = top.attributes.position;
+  for (let j = 0; j < verts.count; j++) {
+    const x = verts.getX(j);
+    verts.setX(j, x + Math.sign(x) * 0.4);
+  }
+  add(
+    top,
+    0,
+    0,
+    2.9,
+    new T.MeshStandardMaterial({
+      ...textures.oak,
+      color: 0xe1b088,
+      roughness: 0.32,
+      normalScale: new T.Vector2(0.25, 0.25),
+    }),
+  );
   for (let j = 0; j < 3; j++) {
-    const y = 0.55 + j * 0.052;
-    soft(0.7, y, 2.94, 0.44, 0.057, 0.31, j % 2 ? accent : edge).rotation.y =
-      0.19 * j;
+    const y = 0.546 + j * 0.044;
+    const cover = j % 2 ? accent : walnut;
+    const angle = [0.11, -0.06, 0.24][j];
+    soft(0.7, y, 2.94, 0.419, 0.036, 0.296, edge).rotation.y = angle;
+    for (const side of [-1, 1])
+      soft(0.7, y + side * 0.02, 2.94, 0.438, 0.004, 0.31, cover).rotation.y =
+        angle;
+    soft(
+      0.7 - 0.215 * Math.cos(angle),
+      y,
+      2.94 + 0.215 * Math.sin(angle),
+      0.01,
+      0.044,
+      0.31,
+      cover,
+    ).rotation.y = angle;
   }
   cyl(-0.18, 0.536, 2.83, 0.33, 0.032, brass);
   const vase = add(new T.SphereGeometry(1, 32, 20), -0.18, 0.69, 2.83, accent);
@@ -626,16 +734,26 @@ export function furnishings(suite, textures) {
     cyl(x, 0.615, 2.82, 0.073, 0.18, brass);
     cyl(x, 0.706, 2.82, 0.065, 0.013, glow);
   }
-  for (let j = 0; j < 26; j++) {
+  const opal = new T.MeshStandardMaterial({
+    color: 0xfff7ed,
+    emissive: 0xffdcad,
+    emissiveIntensity: 0.93,
+    roughness: 0.19,
+  });
+  const cluster = [];
+  for (let j = 0; j < 9; j++) {
     const a = j * 2.4,
-      r = 0.25 + (0.73 * j) / 26,
-      y = 1.79 + 0.18 * Math.sin(j * 4);
+      r = 0.12 + (0.83 * j) / 9,
+      y = 1.78 + 0.21 * Math.sin(j * 4);
     const x = Math.cos(a) * r,
       z = 2.85 + Math.sin(a) * r;
-    cyl(x, (2.4 + y) / 2, z, 0.009, 2.4 - y, brass);
-    cyl(x, y, z, 0.034, 0.245, glow);
-    cyl(x, y + 0.11, z, 0.048, 0.088, brass);
+    const radius = 0.141 + 0.044 * Math.cos(3 * j);
+    cyl(x, (2.4 + y) / 2, z, 0.004, 2.4 - y, brass);
+    cluster.push(new T.SphereGeometry(radius, 40, 24).translate(x, y, z));
+    cyl(x, y + radius, z, 0.036, 0.079, brass);
+    cyl(x, 2.381, z, 0.042, 0.024, brass);
   }
+  suite.add(new T.Mesh(mergeGeometries(cluster), opal));
   for (const side of [-1, 1]) {
     for (let i = 0; i < 8; i++)
       soft(4.075 * side, 1.21, 1.08 + i * 0.63, 0.072, 2.33, 0.612, walnut);
