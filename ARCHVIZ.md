@@ -11,11 +11,17 @@ Keep the interactive browser tour as the delivery target for this pass. Use the 
 - Replace Aurelia's flat window imagery with view-dependent room intersections. Orbit a middle floor at sunset and inspect the recesses at oblique angles. These bays approximate depth and do not reproduce individual floor plans.
 - Drive sea normals with directional waves and filter unresolved wavelengths. Check the horizon and bridge from a low floor and the tower overview. This models surface shading only.
 
-## Next passes in priority order
+## Second pass in the live tour
 
-1. **Light and exposure.** Match one living-room camera in Blender and Chrome. Render a daylight reference with curtains open and closed. Compare the ceiling, sofa underside and window reveals. Bake separate sky and lamp contributions into the existing secondary UVs, then mix them with the time and curtain controls. Exclude direct sunlight from the bake so moving shadows stay aligned.
-2. **Furniture and materials.** Replace the remaining block-shaped seating, coarse table rims and flat rugs in that room. Use measured fabric scale, softened edges, stitched borders and contact deformation. Walk around the sofa and check at seat height before transferring the materials to other properties.
-3. **Building and street.** Build a detailed entrance and one full balcony bay with actual reveals, door tracks, rail fixings and planted beds. Swap to simpler geometry at distance. Check the transition from street level, a neighbouring balcony and the tower orbit before repeating across buildings.
-4. **Motion and performance.** Measure frame times for a fixed orbit and walk on a phone and desktop. Profile reflection captures separately. Budget resolution by projected surface area, then test curtain motion, foliage and water together. Verify that reduced motion still produces a complete static frame.
+- Run `python tools/sky_bounce.py` from the repository root with bpy 5.2 to regenerate `public/sky-bounce.png` after changing `public/home.glb`. The new atlas uses the existing UVs and includes only indirect diffuse light from the balcony. The fixture atlas stays separate. Direct sun and the window area light still run in Three.js. The curtain control attenuates the whole sky contribution, so partly drawn panels do not cast individually baked gradients.
+- The room pass gathers nearby reflected colour from visible surfaces and reconstructs depth at texel centres. This supplements the bake for procedural furniture. Off-camera objects cannot contribute through this pass.
+- The main apartment now uses shaped cushions, bordered rugs, sheers, a rolled oak tabletop, opal pendant lights, pleated shades and continuous bedding. Curtain motion uses precomputed mesh poses. Tower planting follows the water clock, and the entrance has runners, tread inserts and a slatted soffit. Balcony fittings disappear beyond 48 metres. Mirror captures shrink at low projected coverage.
+- Compare the level 24 living room and primary suite at noon and sunset, plus closed curtains, night and the tower overview. Check the camera presets at 1440 × 900 before moving the camera. A browser viewport at phone width tests layout and capture sizing but cannot measure thermal or GPU limits on a handset.
+
+## Remaining validation and expansion
+
+1. Match the furnished apartment camera in Cycles, including the geometry added in the browser. Compare illumination with partially drawn curtains and check off-screen colour transfer.
+2. Bake the other properties on their own UV layouts. Check individual furniture dimensions and seating contact for each floor.
+3. Inspect the entrance and balcony hardware at walking distance. Profile individual reflection passes and sustained navigation on physical phones.
 
 For every pass, preserve matched views at noon, sunset and night. Compare a moving camera as well as stills. Run `npm run build`, `npm test` and `node tools/test-interiors.mjs` before publishing.
