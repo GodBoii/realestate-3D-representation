@@ -65,10 +65,13 @@ export function bedding() {
     const u = uv.getX(i),
       v = uv.getY(i);
     const s = (u - 0.5) * 4.24,
-      t = (v - 0.5) * 2.77;
+      t = 1.385 - (1 - v) * 3.38;
     const side = Math.max(0, Math.abs(s) - 1.48),
-      foot = Math.max(0, -t - 1.31);
+      foot = Math.max(0, -t - 1.27);
     const bend = Math.min(Math.PI / 2, side / 0.19);
+    const turn = Math.min(Math.PI / 2, foot / 0.205);
+    const sideDrop = 0.19 * (1 - Math.cos(bend)) + Math.max(0, side - 0.298);
+    const footDrop = 0.205 * (1 - Math.cos(turn)) + Math.max(0, foot - 0.322);
     const fold =
       0.014 * Math.sin(t * 9 + 3 * s) +
       0.009 * Math.cos(18 * s + 3 * t) +
@@ -82,15 +85,17 @@ export function bedding() {
       fold +
       edge -
       seam -
-      0.19 * (1 - Math.cos(bend)) -
-      Math.max(0, side - 0.298) -
-      foot * 0.33;
+      Math.pow(sideDrop ** 4 + footDrop ** 4, 0.25);
     p.setXYZ(
       i,
       Math.sign(s) *
         (Math.min(Math.abs(s), 1.48) + (0.19 + fold) * Math.sin(bend)),
       y,
-      0.36 - t + 0.025 * Math.cos(4 * s + v),
+      0.36 -
+        Math.max(t, -1.27) +
+        (0.205 + fold) * Math.sin(turn) +
+        0.025 * Math.cos(4 * s + v) +
+        foot * 0.035 * Math.sin(23 * s),
     );
     uv.setXY(i, s * 1.8, t * 1.8);
   }
