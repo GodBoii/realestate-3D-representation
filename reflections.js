@@ -123,7 +123,8 @@ export function reflection(
   const lastView = new T.Matrix4(),
     lastProjection = new T.Matrix4();
   plane.onBeforeRender = function (renderer, scene, camera, ...rest) {
-    if (renderer.getRenderTarget()) return;
+    // Walkthroughs render into an HDR target. Layer 1, not the presence of
+    // a target, distinguishes the main camera from reflection cameras.
     // Ripples change sample coordinates, but the reflected deck is static.
     if (
       water &&
