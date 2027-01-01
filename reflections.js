@@ -120,14 +120,39 @@ export function reflection(
   plane.position.set(x, y, z);
   if (!mirror) plane.rotation.x = -Math.PI / 2;
   const capture = plane.onBeforeRender;
+  const target = plane.getRenderTarget();
+  const maxWidth = target.width,
+    maxHeight = target.height;
+  const centre = new T.Vector3();
   const lastView = new T.Matrix4(),
     lastProjection = new T.Matrix4();
   plane.onBeforeRender = function (renderer, scene, camera, ...rest) {
+    // The reflector uses screen-projected UVs. Cap each dimension at the
+    // drawing buffer size and halve distant vanity captures with hysteresis.
+    const buffer = renderer.domElement;
+    let scale = 1;
+    if (mirror) {
+      centre
+        .setFromMatrixPosition(this.matrixWorld)
+        .applyMatrix4(camera.matrixWorldInverse);
+      const coverage = Math.abs(
+        (camera.projectionMatrix.elements[5] * depth) / (2 * centre.z),
+      );
+      if (coverage < (target.height < maxHeight ? 0.25 : 0.18)) scale = 0.5;
+    }
+    const previousWidth = target.width,
+      previousHeight = target.height;
+    target.setSize(
+      Math.min(buffer.width, maxWidth * scale),
+      Math.min(buffer.height, maxHeight * scale),
+    );
     // Walkthroughs render into an HDR target. Layer 1, not the presence of
     // a target, distinguishes the main camera from reflection cameras.
     // Ripples change sample coordinates, but the reflected deck is static.
     if (
       water &&
+      previousWidth === target.width &&
+      previousHeight === target.height &&
       lastView.equals(camera.matrixWorld) &&
       lastProjection.equals(camera.projectionMatrix) &&
       !plane.forceUpdate
