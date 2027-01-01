@@ -136,6 +136,34 @@ uniform float captured;
 uniform sampler2D bays,sky,masonry;
 uniform float night,day,fade;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+#ifndef CITY
+// Intersect a view ray with a recessed 4.05 m bay. The city atlas contains
+// exterior elevations, so only the surrounding blocks sample it.
+vec3 roomBehindGlass(vec2 opening,vec2 ray,float kind,float occupancy){
+ vec2 edge=mix(vec2(0.),vec2(1.),step(vec2(0.),ray.xy));
+ vec2 travel=abs(edge-opening)/max(abs(ray.xy),vec2(.0001));
+ float depth=min(1.,min(travel.x,travel.y));
+ vec2 hit=opening+ray.xy*depth;
+ vec3 plaster=mix(vec3(.64,.47,.31),vec3(.59,.59,.55),kind);
+ vec3 surface=plaster;
+ if(depth<1.){
+   if(travel.x<travel.y)surface*=.56;
+   else surface=ray.y>0.?vec3(.84,.76,.65):vec3(.24,.13,.065);
+ }else{
+   vec2 art=abs(hit-vec2(.5,.55));
+   if(art.x<.22 && art.y<.16)surface*=vec3(.28,.37,.4);
+ }
+ float wash=.31+.69*exp(-6.*pow(abs(hit.y-.72),2.));
+ surface*=wash*(.54+.46*depth);
+ // A second plane places the curtains just behind the glazing.
+ vec2 cloth=opening+ray.xy*.045;
+ float fold=.65+.23*cos(103.*cloth.x)+.08*cos(206.*cloth.x);
+ if(depth>.045 && min(cloth.x,1.-cloth.x)<.04+.34*kind)
+   surface=plaster*fold;
+ float pendant=1.-smoothstep(.018,.065,length(opening+ray.xy*.42-vec2(.5,.76)));
+ return surface+vec3(1.,.76,.43)*pendant*step(.42,depth)*occupancy;
+}
+#endif
 void main(){
  vec3 n=normalize(N),look=normalize(P-cameraPosition),r=reflect(look,n);
  float shadow=getShadowMask();
@@ -196,14 +224,10 @@ void main(){
  #else
  vec2 grid=vec2(u/4.05,(P.y-.46)/3.6);
  float q=hash(floor(grid)+floor(dot(P,n))*7.);
- vec2 uv=fract(grid);
- uv.x=clamp(uv.x*.7+.15+dot(look,vec3(n.z,0.,-n.x))*.19,.01,.99);
- uv.y=clamp(uv.y*1.12+look.y*.21,.02,.98);
  float kind=hash(floor(grid)+vec2(8.,5.));
- if(kind<.5)uv.x=1.-uv.x;
- vec3 inside=texture2D(bays,(floor(vec2(kind,q)*16.)+uv)/16.).rgb;
- float curtain=step(uv.x,.37*kind)*(.6+.18*cos(uv.x*115.));
- inside=mix(inside,vec3(.62,.42,.23),curtain);
+ vec2 slope=vec2(abs(n.z)>.65?look.x:look.z,look.y)/max(.06,abs(dot(n,look)));
+ vec2 opening=vec2(fract(grid.x),min(1.,fract(grid.y)/.81));
+ vec3 inside=roomBehindGlass(opening,slope*vec2(1.05,1.46),kind,q);
  vec2 pane=fract(grid*vec2(3.,1.));
  float ripple=.0025*sin(u*4.65+P.y*.27)+.005*(pane.x-.5);
  vec3 ray=normalize(r+vec3(n.z*ripple,.006*(pane.y-.5),-n.x*ripple));
@@ -212,10 +236,10 @@ void main(){
  vec3 probeRay=P-vec3(0.,38.,0.)+ray*t;
  reflection=mix(reflection,textureLod(contextMap,probeRay,1.25).rgb,captured);
  float fresnel=.09+.73*pow(1.-abs(dot(n,look)),4.);
- float bright=smoothstep(.28,.91,q)*(1.-day*.76);
+ float bright=smoothstep(.56,.91,q)*(1.-day*.76);
  float recess=smoothstep(.04,.24,1.-pane.y)*smoothstep(.0,.11,pane.y);
  float transmittance=(1.-fresnel)*(.42+.58*recess);
- vec3 col=inside*(.034+bright*(.96+.36*night-.68*day))*transmittance;
+ vec3 col=inside*(.046+.09*day+bright*(.79+.36*night-.68*day))*transmittance;
  col+=reflection*vec3(.74,.92,1.)*(.19+fresnel+.14*day)*(.42+.58*recess);
  col+=vec3(.025,.017,.011)*shadow*(1.-night);
  col*=.78+.22*shadow;
@@ -390,6 +414,42 @@ export function finishTower(tower, blocks, sky, textures, probe) {
     lamp.color.set(0xffce90).multiplyScalar(1 - day * 0.8);
   };
 }
+// Follow the rounded seat edge with a continuous warp direction so the
+// woven bands carry over the lip without a texture projection seam.
+function sofaThrow(textures) {
+  const cloth = new T.PlaneGeometry(1, 1, 96, 72);
+  const { position, uv } = cloth.attributes;
+  const colors = [];
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i);
+    const s = v * 1.26;
+    const angle = T.MathUtils.clamp((s - 0.51) / 0.148, 0, Math.PI / 2);
+    const drop = Math.max(0, s - 0.51 - (0.148 * Math.PI) / 2);
+    const fold = u * 31 + 1.7 * v + 1.2 * Math.sin(u * 9 - v * 4);
+    const radius =
+      0.16 +
+      (0.013 + 0.025 * v) * (0.5 + 0.5 * Math.sin(fold)) +
+      0.005 * Math.cos(fold * 2.4);
+    position.setXYZ(
+      i,
+      (u - 0.5) * (0.74 + 0.12 * v) + 0.105 * v + 0.02 * Math.sin(v * 8),
+      0.62 + radius * Math.cos(angle) - drop * (0.96 + 0.04 * Math.sin(u * 8)),
+      1.005 + Math.min(s, 0.51) + radius * Math.sin(angle) + drop * 0.085,
+    );
+    uv.setXY(i, u * 1.4, v * 2.1);
+    const stripe = Math.abs(v - 0.89);
+    const shade = stripe < 0.025 || Math.abs(stripe - 0.055) < 0.009 ? 0.24 : 1;
+    colors.push(shade, shade, shade);
+  }
+  cloth.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  cloth.computeVertexNormals();
+  return new T.Mesh(
+    cloth,
+    linen(textures, 0xb56b40, { side: T.DoubleSide, vertexColors: true }),
+  );
+}
+
 export function furnishings(suite, textures) {
   const walnut = new T.MeshStandardMaterial({
     ...textures.oak,
@@ -454,17 +514,20 @@ export function furnishings(suite, textures) {
     soft(x, 0.62, 0.98, 1.055, 0.25, 1.32, fabric);
     add(welt(1.055, 1.32, 0.062, true), x, 0.62, 0.98, piping);
     const cushion = pillow(
-      x,
-      1.013,
-      0.885,
+      x + [0.1, -0.16, 0.19, -0.06, 0.11][i],
+      1.013 + 0.035 * Math.sin(i * 3.8),
+      0.885 + 0.07 * Math.sin(i * 2),
       0.65,
       0.64,
       0.23,
       linen(textures, [0x984521, 0xf1dabc, 0xb88953, 0x633a2b, 0xe7d6b8][i]),
     );
-    cushion.rotation.set(-0.31, 0.12 * Math.cos(i), 0.1 * Math.sin(i * 2));
+    cushion.rotation.set(-0.31, 0.23 * Math.cos(i), 0.19 * Math.sin(i * 2));
     soft(x, 0.95, 0.44, 1.05, 0.58, 0.42, fabric).rotation.x = 0.1;
   }
+  const throwOverSeat = sofaThrow(textures);
+  throwOverSeat.position.x = 0.58;
+  suite.add(throwOverSeat);
   for (const [x, z] of [
     [7.9, 2.2],
     [-7.9, 2.2],
