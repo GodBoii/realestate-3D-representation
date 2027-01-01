@@ -18,8 +18,12 @@ function cover() {
       0.011 * Math.sin(32 * s - v * 4) +
       0.005 * Math.sin(69 * s + v * 8);
     // Raised quilt channels continue around the bend onto the side falls.
-    const channel = Math.sin(v * Math.PI * 9);
-    const loft = 0.035 * Math.pow(channel * channel, 0.38);
+    const channel = Math.sin(
+      (v + 0.009 * Math.sin(s * 6 + v * 3)) * Math.PI * 9,
+    );
+    const quilting = Math.sin(s * 12 + 0.37 * Math.cos(v * 9));
+    const loft =
+      0.029 * Math.pow(channel * channel * quilting * quilting, 0.22);
     const x =
       Math.sign(s) *
       (Math.min(1.53, Math.abs(s)) + (0.208 + loft + fold) * Math.sin(a));
@@ -29,7 +33,12 @@ function cover() {
       Math.max(0, drop - 0.22) +
       (fold * 0.54 + loft) * Math.cos(a) +
       0.012 * Math.cos(v * 11 + s * 2);
-    p.setXYZ(i, x, y, 1.52 - v * 1.04 + 0.014 * Math.sin(6 * s + v));
+    p.setXYZ(
+      i,
+      x,
+      y,
+      1.52 - v * 1.04 + 0.034 * Math.sin(5 * s + v) + 0.064 * s,
+    );
     uv.setXY(i, u * 5.3, v * 1.4);
   }
   g.computeVertexNormals();
@@ -55,7 +64,14 @@ export function detailing(group, textures) {
   bronze.metalness = 0.78;
   const strip = new T.MeshBasicMaterial({ color: 0xffdb9e });
   const shade = material(0xffebc7, "linen");
-  shade.emissive.set(0xffc27e).multiplyScalar(1.55);
+  shade.emissive.set(0xffc27e).multiplyScalar(0.82);
+  const pleated = new T.CylinderGeometry(0.154, 0.218, 0.285, 144, 1, true);
+  const rim = pleated.attributes.position;
+  for (let i = 0; i < rim.count; i++) {
+    const fold = (i % 145) % 2 === 0 ? 1 : 0.953;
+    rim.setXYZ(i, rim.getX(i) * fold, rim.getY(i), rim.getZ(i) * fold);
+  }
+  pleated.computeVertexNormals();
   function add(m, g, x, y, z) {
     g.translate(x, y, z);
     if (!batches.has(m)) batches.set(m, []);
@@ -90,13 +106,7 @@ export function detailing(group, textures) {
     }
     for (const side of [-1, 1]) {
       const end = x + side * 2.2;
-      add(
-        shade,
-        new T.CylinderGeometry(0.154, 0.218, 0.285, 40),
-        end,
-        1.26,
-        z - 1,
-      );
+      add(shade, pleated.clone(), end, 1.26, z - 1);
       disc(bronze, end, 1.408, z - 1, 0.157, 0.018);
       disc(bronze, end, 1.119, z - 1, 0.22, 0.01);
       disc(strip, end, 1.112, z - 1, 0.212, 0.006);
@@ -128,7 +138,7 @@ export function detailing(group, textures) {
     panel(bronze, x, 1.566, z - 1.48, 3.79, 0.022, 0.095);
     panel(strip, x, 1.586, z - 1.51, 3.75, 0.012, 0.036);
   }
-  bedroom(7.9, 2.2, 0xc38c60);
+  bedroom(7.9, 2.2, 0x945632);
   bedroom(-7.9, 2.2, 0x749190);
   bedroom(7.9, -4.6, 0x9e7160);
 
