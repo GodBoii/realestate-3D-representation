@@ -34,12 +34,15 @@ function roomPass(renderer) {
     varying vec2 st;
     uniform vec2 size;
     uniform vec4 projection;
-    uniform sampler2D colorMap, depthMap, lightMap;
+    uniform highp sampler2D depthMap;
+    uniform sampler2D colorMap, lightMap;
     float distanceAt(vec2 uv){
       return projection.w / (texture2D(depthMap,uv).r * 2. - 1. + projection.z);
     }
     vec3 positionAt(vec2 uv){
-      return vec3((2.*uv-1.)/projection.xy,-1.) * distanceAt(uv);
+      // Reconstruct the actual sampled pixel, including at half-resolution.
+      vec2 centre=(clamp(floor(uv*size),vec2(0.),size-1.)+.5)/size;
+      return vec3((2.*centre-1.)/projection.xy,-1.) * distanceAt(centre);
     }
   `;
   function screen(fragmentShader, transparent = false) {
@@ -58,12 +61,13 @@ function roomPass(renderer) {
   const gather = screen(`
     // Choose the neighbour on the same surface at a silhouette.
     vec3 tangentAt(vec2 delta, vec3 p){
-      vec3 a = positionAt(st+delta)-p;
-      vec3 b = p-positionAt(st-delta);
+      vec2 centre=(gl_FragCoord.xy*2.+.5)/size;
+      vec3 a = positionAt(centre+delta)-p;
+      vec3 b = p-positionAt(centre-delta);
       return abs(a.z)<abs(b.z) ? a : b;
     }
     void main(){
-      vec3 p = positionAt(st);
+      vec3 p = positionAt((gl_FragCoord.xy*2.+.5)/size);
       if(-p.z>40.){ gl_FragColor=vec4(0.); return; }
       vec3 n = cross(tangentAt(vec2(1.,0.)/size,p),
                                tangentAt(vec2(0.,1.)/size,p));
@@ -71,6 +75,7 @@ function roomPass(renderer) {
       float angle = 6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
       vec2 dir = vec2(cos(angle),sin(angle));
       vec3 glow = vec3(0.);
+      vec3 bounce = vec3(0.);
       float shade = 0.;
       // Spiral through the nearest half metre, concentrating taps near seams.
       for(int i=0;i<24;i++){
@@ -81,11 +86,17 @@ function roomPass(renderer) {
         float r=length(v);
         float cosine=(dot(n,v)-.0015)/max(.001,r);
         shade+=max(0.,cosine-.055)*(1.-smoothstep(.04,.62,r));
+        // Nearby visible surfaces return diffuse colour to dynamic objects
+        // outside the baked atlas. Reject depth breaks and off-screen taps.
+        vec2 margin=min(uv,1.-uv);
+        float transfer=max(0.,cosine-.06)*smoothstep(.012,.09,r)
+          *(1.-smoothstep(.22,.74,r))*smoothstep(0.,.02,min(margin.x,margin.y));
+        bounce+=min(textureLod(colorMap,uv,0.).rgb,vec3(1.6))*transfer;
         vec3 c=texture2D(colorMap,st+dir*t*.036*vec2(size.y/size.x,1.)).rgb;
         glow+=min(max(c-.88,0.),vec3(3.))*(1.-t);
         dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
       }
-      gl_FragColor=vec4(glow/12.,shade/24.);
+      gl_FragColor=vec4(glow*.0135+bounce*.032,shade/24.);
     }`);
   const resolve = screen(
     `
@@ -101,11 +112,11 @@ function roomPass(renderer) {
         float weight=1./(1.+abs(distanceAt(uv)-z)*100./z);
         shade+=light.a*weight;
         total+=weight;
-        glow+=light.rgb;
+        glow+=light.rgb*weight;
       }
       vec3 c=max(texel.rgb/texel.a,vec3(0.));
       c*=exp(-4.3*shade/total);
-      c+=glow*.018;
+      c+=glow/total*min(vec3(1.),c*3.);
       // Roll bright linen and lamps smoothly towards white.
       c*=1.12;
       vec3 high=max(c-.34,0.);
