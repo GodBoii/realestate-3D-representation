@@ -45,6 +45,7 @@ export function interior(renderer, home, sky, exterior, textures) {
   const fabric = linen(textures, 0xfff0d7, { side: T.DoubleSide });
   const cloth = new T.PlaneGeometry(11, 2.32, 432, 64);
   const { position, uv: curtainUV } = cloth.attributes;
+
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
       y = position.getY(i);
@@ -61,13 +62,63 @@ export function interior(renderer, home, sky, exterior, textures) {
     if (hem) position.setZ(i, position.getZ(i) + 0.008);
   }
   cloth.computeVertexNormals();
+  // Precompute the gathered folds and moving hem, including normals.
+  // The GPU blends them without rebuilding the mesh on each animation frame.
+  const poses = [
+    [1.25, 0],
+    [1, 1],
+    [1, -1],
+  ].map(([depth, speed]) => {
+    const pose = cloth.clone();
+    const p = pose.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const drop = (1.16 - p.getY(i)) / 2.32;
+      const billow = drop * drop * (0.85 + 0.15 * Math.sin(p.getX(i) * 5));
+      p.setY(i, p.getY(i) + 0.012 * billow * Math.abs(speed));
+      p.setZ(i, p.getZ(i) * depth - 0.115 * billow * speed);
+    }
+    pose.computeVertexNormals();
+    return pose;
+  });
+  for (const name of ["position", "normal"])
+    cloth.morphAttributes[name] = poses.map((g) => g.attributes[name]);
   for (const side of [-1, 1]) {
     const panel = new T.Mesh(cloth, fabric);
     panel.position.set(side * 10.54, 1.18, 5.71);
     panel.scale.x = 0.084;
+    panel.morphTargetInfluences[0] = 1;
     curtains.add(panel);
   }
   suite.add(curtains);
+  // Stationary sheers sit between the operable blackout track and the glass.
+  const voile = linen(textures, 0xfff8ea, {
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false,
+    side: T.DoubleSide,
+    emissive: 0xffe8d1,
+    emissiveIntensity: 0,
+  });
+  const sheer = new T.PlaneGeometry(1.24, 2.31, 112, 18);
+  const points = sheer.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i),
+      y = points.getY(i),
+      drop = 1.155 - y;
+    const wave = x * 39 + 0.38 * drop * Math.sin(x * 7);
+    points.setXYZ(
+      i,
+      x * (1 + 0.062 * drop),
+      y + 0.006 * drop * Math.sin(wave),
+      0.058 * Math.sin(wave) + 0.016 * Math.cos(wave * 2),
+    );
+  }
+  sheer.computeVertexNormals();
+  for (const x of [-10.46, -5.17, -3.51, 3.51, 5.17, 10.46]) {
+    const panel = new T.Mesh(sheer, voile);
+    panel.position.set(x, 1.184, 5.835);
+    suite.add(panel);
+  }
   let curtainFrame,
     closed = false,
     closure = 0;
@@ -82,7 +133,11 @@ export function interior(renderer, home, sky, exterior, textures) {
         ? 1
         : Math.min(1, (now - start) / Math.max(1, 1150 * Math.abs(to - from)));
       closure = from + (to - from) * t * t * (3 - 2 * t);
+      const speed = (to - from) * 4 * t * (1 - t);
       for (const panel of curtains.children) {
+        panel.morphTargetInfluences[0] = 1 - closure;
+        panel.morphTargetInfluences[1] = Math.max(0, speed);
+        panel.morphTargetInfluences[2] = Math.max(0, -speed);
         panel.scale.x = 0.084 + 0.916 * closure;
         panel.position.x =
           Math.sign(panel.position.x) * (11 - 5.5 * panel.scale.x);
@@ -97,6 +152,15 @@ export function interior(renderer, home, sky, exterior, textures) {
   const { ceiling, lamps } = apartment(suite, textures);
   const windowFill = windowLight(suite, 21.8, 2.22, 6.04);
   function illuminate() {
+    voile.emissiveIntensity = 0.06 + 0.31 * daylight - 0.055 * nightlight;
+    const { skyPower, fixturePower } = textures.indirect;
+    skyPower.value =
+      (2.6 + daylight * 4.4) * (1 - nightlight) * (1 - 0.94 * closure);
+    fixturePower.value =
+      (1 - 0.74 * daylight + 0.32 * nightlight) * (1 + 0.22 * closure);
+    bounce.intensity = shared
+      ? 1.04 + daylight * 0.5 - nightlight * 0.74
+      : (0.56 + 0.17 * daylight - 0.37 * nightlight) * (1 - 0.5 * closure);
     if (shared) shared.fill?.(daylight, nightlight);
     else windowFill(daylight, nightlight, closure);
     for (const { lamp, power } of shared?.lights ?? lamps)
@@ -113,7 +177,7 @@ export function interior(renderer, home, sky, exterior, textures) {
     }
     scene.environmentIntensity =
       (0.83 + daylight * 0.38 - nightlight * 0.62) *
-      (shared ? 1 : 1 - 0.43 * closure);
+      (shared ? 1 : 0.54 * (1 - 0.7 * closure));
     sun.intensity =
       (2.12 + daylight * 1.02 - nightlight * 2.12) *
       (shared ? 1 : 1 - 0.86 * closure);
@@ -477,7 +541,6 @@ export function interior(renderer, home, sky, exterior, textures) {
         .lerp(new T.Color(0xdcedff), day)
         .lerp(new T.Color(0x86aaff), night);
       bounce.groundColor.set(0xd6a27a).lerp(new T.Color(0xe6d7bc), day);
-      bounce.intensity = 1.04 + day * 0.5 - night * 0.74;
 
       renderer.shadowMap.needsUpdate = true;
       draw();
