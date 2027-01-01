@@ -32,7 +32,11 @@ export function apartment(suite, textures) {
   }
   const ceiling = new T.Mesh(
     new T.BoxGeometry(22.9, 0.13, 13.95),
-    new T.MeshStandardMaterial({ ...textures.plaster, color: 0xfff0dd }),
+    new T.MeshStandardMaterial({
+      normalMap: textures.plaster.normalMap,
+      color: 0xfff3e2,
+      roughness: 0.9,
+    }),
   );
   ceiling.geometry.attributes.uv.array.forEach(
     (v, i, uv) => (uv[i] = v * (i % 2 ? 6 : 10)),
@@ -50,6 +54,16 @@ export function apartment(suite, textures) {
     const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
     suite.add(mesh);
+  }
+  for (const center of [-7.9, 0, 7.9]) {
+    const width = center === 0 ? 7.86 : 6.25;
+    for (const side of [-1, 1]) {
+      const x = center + side * width * 0.5;
+      beam(x, 2.367, 2, 0.09, 0.054, 7.88, trim);
+      beam(x - side * 0.053, 2.373, 2, 0.021, 0.021, 7.84, led);
+    }
+    beam(center, 2.366, 5.8, width, 0.058, 0.11, trim);
+    beam(center, 2.37, 5.73, width, 0.021, 0.025, led);
   }
   for (const side of [-1, 1]) {
     beam(side * 4.17, 1.2, 2, 0.06, 2.4, 7.96, walnut);
@@ -113,8 +127,8 @@ export function apartment(suite, textures) {
   const lamps = [];
   for (const [x, z, h, power] of [
     [-7.9, 1.6, 2.14, 2.5],
-    [-6.3, 1.94, -5.17, 2.3],
-    [-6.35, 1.98, -3.22, 1.72],
+    [-6.3, -5.17, 1.94, 2.3],
+    [-6.35, -3.22, 1.98, 1.72],
     [7.9, 1.6, 2.14, 2.5],
     [5.7, 1.15, 1.46, 0.83],
     [10.1, 1.15, 1.46, 0.83],
