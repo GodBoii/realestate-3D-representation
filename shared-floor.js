@@ -1,4 +1,5 @@
 import { windowLight } from "./window-light.js";
+import { floorFinish } from "./finishes.js";
 import { linen as woven } from "./textiles.js";
 import { reflection, poolWaves } from "./reflections.js";
 import * as T from "three";
@@ -82,6 +83,7 @@ export function sharedFloor(id, textures, sky) {
     metalness: 0.74,
     roughness: 0.28,
   });
+  const floor = floorFinish(stone, false);
   const glow = new T.MeshBasicMaterial({ color: 0xffdfa1 });
   const glass = new T.MeshPhysicalMaterial({
     color: 0xa7cfdd,
@@ -96,9 +98,11 @@ export function sharedFloor(id, textures, sky) {
     const scale =
       material === linen || material === rust
         ? 1.8
-        : material === stone
-          ? 0.29
-          : 0.55;
+        : material === floor
+          ? 0.43
+          : material === stone
+            ? 0.29
+            : 0.55;
     if (!material.transparent)
       for (let i = 0; i < p.count; i++) {
         uv.setXY(
@@ -169,12 +173,17 @@ export function sharedFloor(id, textures, sky) {
     );
     barriers.push([x, z + 1.55, 1.38, 1.38]);
   }
-  box(stone, 0, -0.13, 0, 26, 0.26, 19);
-  for (let i = -12; i <= 12; i++) box(slate, i, 0.002, 0, 0.006, 0.003, 19);
-  for (let i = -9; i <= 9; i++) box(slate, 0, 0.002, i, 26, 0.003, 0.006);
+  box(floor, 0, -0.13, 0, 26, 0.26, 19);
   let water;
-  if (id !== "pool") reflection(group, "floor", 25.95, 18.96, 0, 0.005, 0);
+  if (id !== "pool")
+    reflection(group, "floor", 25.95, 18.96, 0, 0.005, 0, { surface: floor });
   if (id === "lobby") {
+    const opal = new T.MeshStandardMaterial({
+      color: 0xfff4de,
+      roughness: 0.26,
+      emissive: 0xffc882,
+      emissiveIntensity: 1.65,
+    });
     box(oak, 0, 2.85, -8.7, 26, 5.7, 0.32);
     box(slate, 0, 5.75, 0, 26, 0.2, 19);
     box(stone, 0, 2.8, -8.35, 9, 5.6, 0.32);
@@ -199,6 +208,33 @@ export function sharedFloor(id, textures, sky) {
     box(oak, 0, 0.55, -4.35, 6.5, 1.1, 1.36, 0.12);
     box(stone, 0, 1.09, -4.35, 6.7, 0.13, 1.55, 0.045);
     box(glow, 0, 0.12, -3.66, 6.31, 0.035, 0.02);
+    // Guest ledger, leather desk mat and a spun brass service bell.
+    box(slate, 0.45, 1.162, -4.06, 1.1, 0.012, 0.54, 0.005);
+    for (const side of [-1, 1]) {
+      box(oak, 0.45 + side * 0.137, 1.174, -4.06, 0.27, 0.012, 0.36, 0.005);
+      box(linen, 0.45 + side * 0.135, 1.191, -4.06, 0.259, 0.024, 0.345, 0.009);
+    }
+    add(
+      slate,
+      new T.CylinderGeometry(0.082, 0.09, 0.021, 32),
+      -0.32,
+      1.167,
+      -4,
+    );
+    add(
+      brass,
+      new T.SphereGeometry(0.073, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      -0.32,
+      1.177,
+      -4,
+    );
+    add(
+      brass,
+      new T.CylinderGeometry(0.018, 0.009, 0.022, 24),
+      -0.32,
+      1.257,
+      -4,
+    );
     barriers.push([0, -4.35, 6.7, 1.55]);
     for (let i = -25; i <= 25; i++)
       box(brass, i * 0.12, 0.57, -3.665, 0.025, 0.86, 0.026);
@@ -209,7 +245,15 @@ export function sharedFloor(id, textures, sky) {
         z = Math.sin(a) * r,
         y = 3.15 + r * 0.68 + 0.23 * Math.sin(i);
       box(brass, x, (5.65 + y) / 2, z, 0.013, 5.65 - y, 0.013);
-      add(glow, new T.SphereGeometry(0.097, 16, 10), x, y, z);
+      const radius = 0.093 + 0.037 * Math.cos(i * 1.7);
+      add(
+        brass,
+        new T.CylinderGeometry(0.026, 0.044, 0.083, 20),
+        x,
+        y + radius + 0.022,
+        z,
+      );
+      add(opal, new T.SphereGeometry(radius, 24, 16), x, y, z);
     }
     for (const side of [-1, 1]) {
       box(stone, side * 12.8, 2.85, 0, 0.4, 5.7, 19);
@@ -365,7 +409,10 @@ export function sharedFloor(id, textures, sky) {
   group.add(plants.mesh());
   for (const [material, parts] of batches) {
     const mesh = new T.Mesh(mergeGeometries(parts), material);
-    mesh.castShadow = !material.transparent && material !== glow;
+    mesh.castShadow =
+      !material.transparent &&
+      material !== glow &&
+      !material.emissive?.getHex();
     mesh.receiveShadow = true;
     group.add(mesh);
   }
